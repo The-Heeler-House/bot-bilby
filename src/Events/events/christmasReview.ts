@@ -29,6 +29,10 @@ export default class ChristmasReviewEvent extends BotEvent {
             return;
         }
 
+        // Acknowledge the click right away: Discord drops it after 3 seconds,
+        // and DMing the author or retiring an old card can take longer.
+        await interaction.deferUpdate();
+
         const approved = interaction.customId === "xmas:approve";
         await cards.updateOne(
             { _id: card._id },
@@ -47,7 +51,7 @@ export default class ChristmasReviewEvent extends BotEvent {
             await author.send(card.replaces ? REJECT_EDIT_DM : REJECT_DM).catch(() => { note += " — couldn't DM them (DMs closed)"; });
         }
 
-        await interaction.update({
+        await interaction.editReply({
             content: `${interaction.message.content}\n${note}`,
             components: [],
             allowedMentions: { parse: [] },
