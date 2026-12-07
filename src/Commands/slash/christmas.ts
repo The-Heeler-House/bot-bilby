@@ -26,6 +26,13 @@ export default class ChristmasCommand extends SlashCommand {
                 .setDescription("Your card. No names or signatures, so it stays anonymous!")
                 .setRequired(true)))
         .addSubcommand(sub => sub
+            .setName("edit")
+            .setDescription("Swap the card you sent for a new one (staff will check it again)")
+            .addAttachmentOption(option => option
+                .setName("image")
+                .setDescription("Your new card. No names or signatures!")
+                .setRequired(true)))
+        .addSubcommand(sub => sub
             .setName("open")
             .setDescription("See the Christmas card you received"))) as SlashCommandBuilder;
 
@@ -42,32 +49,54 @@ export default class ChristmasCommand extends SlashCommand {
             return;
         }
 
-        if (interaction.options.getSubcommand() === "card") {
-            await this.submit(interaction, services);
-        } else {
-            await this.open(interaction, services);
+        switch (interaction.options.getSubcommand()) {
+            case "card": return this.submit(interaction, services, false);
+            case "edit": return this.submit(interaction, services, true);
+            default: return this.open(interaction, services);
         }
     }
 
-    private async submit(interaction: ChatInputCommandInteraction<CacheType>, services: Services) {
+    /**
+     * Sends a new card, or (isEdit) a replacement for the author's current one.
+     *
+     * Either way the image goes to staff for review. For an edit, the author's
+     * approved card stays in until the new version is approved, so a rejected
+     * edit never leaves them without a card. An edit of a card still awaiting
+     * review simply takes its place in the queue.
+     */
+    private async submit(interaction: ChatInputCommandInteraction<CacheType>, services: Services, isEdit: boolean) {
         const cards = services.database.collections.christmasCards;
         const image = interaction.options.getAttachment("image", true);
 
         if (Date.now() >= CHRISTMAS_DELIVERY_AT) {
-            await interaction.reply({ content: "Card submissions are closed — Christmas is here! 🎄", flags: MessageFlags.Ephemeral });
+            await interaction.reply({ content: "Cards are closed — Christmas is here! 🎄", flags: MessageFlags.Ephemeral });
             return;
         }
         if (!image.contentType?.startsWith("image/")) {
             await interaction.reply({ content: "Your card needs to be an image (PNG, JPG, GIF…).", flags: MessageFlags.Ephemeral });
             return;
         }
-        const existing = await cards.findOne({ authorId: interaction.user.id, status: { $in: ["pending", "approved"] } });
-        if (existing) {
-            await interaction.reply({ content: "You've already sent a card this year — one each so everyone gets one! 💌", flags: MessageFlags.Ephemeral });
+
+        const active = await cards.find({ authorId: interaction.user.id, status: { $in: ["pending", "approved"] } }).toArray();
+        const approved = active.find(card => card.status === "approved");
+        const pending = active.find(card => card.status === "pending");
+
+        if (!isEdit && active.length) {
+            await interaction.reply({ content: "You've already sent a card this year — one each so everyone gets one! 💌 Want to change it? Use `/christmas edit`.", flags: MessageFlags.Ephemeral });
+            return;
+        }
+        if (isEdit && !active.length) {
+            await interaction.reply({ content: "You haven't sent a card yet — use `/christmas card` to send one! 🎄", flags: MessageFlags.Ephemeral });
             return;
         }
 
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+        const heading = !isEdit
+            ? `🎄 New card from <@${interaction.user.id}> (${interaction.user.username})`
+            : approved
+                ? `✏️ Edited card from <@${interaction.user.id}> (${interaction.user.username}) — replaces their approved card if accepted`
+                : `✏️ Edited card from <@${interaction.user.id}> (${interaction.user.username})`;
 
         // Re-upload the image into the review channel. That message is where
         // the card lives from now on: the user's own attachment URL expires
@@ -76,7 +105,7 @@ export default class ChristmasCommand extends SlashCommand {
         let reviewMessage;
         try {
             reviewMessage = await reviewChannel.send({
-                content: `🎄 New card from <@${interaction.user.id}> (${interaction.user.username})`,
+                content: heading,
                 files: [{ attachment: image.url, name: image.name }],
                 components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
                     new ButtonBuilder().setCustomId("xmas:approve").setLabel("Approve").setEmoji("✅").setStyle(ButtonStyle.Success),
@@ -89,14 +118,22 @@ export default class ChristmasCommand extends SlashCommand {
             return;
         }
 
+        // A version still waiting for review is simply superseded.
+        if (pending) await services.christmas.markReplaced(pending);
+
         await cards.insertOne({
             authorId: interaction.user.id,
             status: "pending",
             reviewMessageId: reviewMessage.id,
             submittedAt: new Date(),
+            ...(approved ? { replaces: approved._id } : {}),
         });
 
-        await interaction.editReply("Your card is in! 🎄 The elves will check it over, and you'll get a card from someone else on Christmas Day. Make sure your DMs are open — or use `/christmas open` on the day.");
+        await interaction.editReply(!isEdit
+            ? "Your card is in! 🎄 The elves will check it over, and you'll get a card from someone else on Christmas Day. Make sure your DMs are open — or use `/christmas open` on the day."
+            : approved
+                ? "Your new card is with the elves for checking! ✏️ Your current card stays in until they approve the new one."
+                : "Your card has been updated! ✏️ The elves will check over the new one.");
     }
 
     private async open(interaction: ChatInputCommandInteraction<CacheType>, services: Services) {

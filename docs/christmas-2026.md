@@ -29,9 +29,19 @@ At **25 Dec 12:00 UTC** (the 25th everywhere from LA to Sydney), Bilby shuffles 
 
 ## Files
 
-- `src/Commands/slash/christmas.ts` — `/christmas card`, `/christmas open`
+- `src/Commands/slash/christmas.ts` — `/christmas card`, `/christmas edit`, `/christmas open`
 - `src/Events/events/christmasReview.ts` — approve/reject buttons
 - `src/Services/Christmas/index.ts` — Christmas Day delivery
 - `src/Services/Database/models/christmasCard.ts` + collection in `Database/index.ts`
 - `src/Commands/text/xmas_deliver_now.ts`
 - `config/default.json` — review channel ID, delivery time
+
+## Editing a card
+
+`/christmas edit image:<file>` sends a new version to the review channel. If the old card is still pending, the new one simply replaces it in the queue (the old review post is marked replaced and its buttons removed). If the old card was already approved, it **stays in** until staff approve the edit; a rejected edit leaves the previous card in place and DMs the author.
+
+## /begin (staff)
+
+- `/begin` — opens the exchange to everyone.
+- `/begin reset:Delete all cards, then open to everyone` — wipe, then open.
+- `/begin reset:Delete all cards only (testing)` — wipe cards and review posts, but keep it staff-only.

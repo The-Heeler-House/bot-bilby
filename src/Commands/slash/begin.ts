@@ -14,9 +14,13 @@ export default class BeginCommand extends SlashCommand {
     public data = (new SlashCommandBuilder()
         .setName("begin")
         .setDescription("STAFF: open the Christmas card exchange to the whole server")
-        .addBooleanOption(option => option
+        .addStringOption(option => option
             .setName("reset")
-            .setDescription("Delete every existing card first (e.g. staff test cards)"))
+            .setDescription("Delete every existing card first (e.g. staff test cards)")
+            .addChoices(
+                { name: "Delete all cards, then open to everyone", value: "open" },
+                { name: "Delete all cards only (testing; doesn't open it)", value: "test" },
+            ))
         // Hidden from regular members; the staff role check below is the real gate.
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)) as SlashCommandBuilder;
 
@@ -30,19 +34,28 @@ export default class BeginCommand extends SlashCommand {
 
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
+        const reset = interaction.options.getString("reset");
         let resetNote = "";
-        if (interaction.options.getBoolean("reset")) {
+        if (reset) {
             const removed = await services.christmas.reset();
-            resetNote = ` Cleared ${removed} existing card(s) and their review posts.`;
+            resetNote = `Cleared ${removed} card(s) and their review posts.`;
         }
 
         const wasOpen = services.state.state.christmasOpen;
+
+        // Test reset: wipe the cards but leave the open/closed state alone.
+        if (reset === "test") {
+            await interaction.editReply(`🧹 ${resetNote} `
+                + (wasOpen ? "The exchange is still open to everyone." : "The exchange is still staff-only."));
+            return;
+        }
+
         services.state.state.christmasOpen = true;
         services.state.save();
 
         await interaction.editReply(
             (wasOpen ? "The card exchange was already open." : "🎄 The Christmas card exchange is now open to everyone!")
-            + resetNote,
+            + (resetNote ? ` ${resetNote}` : ""),
         );
     }
 }

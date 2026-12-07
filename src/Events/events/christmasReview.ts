@@ -3,6 +3,7 @@ import BotEvent from "../BotEvent";
 import { Services } from "../../Services";
 
 const REJECT_DM = "Your Christmas card couldn't be accepted 😔 Please make sure it has no names or signatures and follows the server rules, then send another with `/christmas card`.";
+const REJECT_EDIT_DM = "Your edited Christmas card couldn't be accepted 😔 Don't worry — your previous card is still in! If you'd like to try again, make sure it has no names or signatures and follows the server rules, then use `/christmas edit`.";
 
 /**
  * Approve/Reject buttons on Christmas card review posts.
@@ -34,10 +35,16 @@ export default class ChristmasReviewEvent extends BotEvent {
             { $set: { status: approved ? "approved" : "rejected", reviewedBy: interaction.user.id } },
         );
 
+        // An approved edit takes over from the card it was replacing.
+        if (approved && card.replaces) {
+            const previous = await cards.findOne({ _id: card.replaces, status: "approved" });
+            if (previous) await services.christmas.markReplaced(previous);
+        }
+
         let note = approved ? `✅ Approved by <@${interaction.user.id}>` : `❌ Rejected by <@${interaction.user.id}>`;
         if (!approved) {
             const author = await client.users.fetch(card.authorId);
-            await author.send(REJECT_DM).catch(() => { note += " — couldn't DM them (DMs closed)"; });
+            await author.send(card.replaces ? REJECT_EDIT_DM : REJECT_DM).catch(() => { note += " — couldn't DM them (DMs closed)"; });
         }
 
         await interaction.update({

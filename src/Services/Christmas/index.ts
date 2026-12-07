@@ -153,6 +153,21 @@ export default class ChristmasService {
     }
 
     /**
+     * Retires a card that a newer version supersedes, and marks its review
+     * post so staff can see it no longer needs a decision.
+     */
+    public async markReplaced(card: WithId<ChristmasCard>) {
+        await this.database.collections.christmasCards.updateOne({ _id: card._id }, { $set: { status: "replaced" } });
+        const channel = await this.client.channels.fetch(channelIds.christmasReview) as TextChannel;
+        const message = await channel.messages.fetch(card.reviewMessageId).catch(() => null);
+        await message?.edit({
+            content: `${message.content}\n🔁 Replaced by a newer version from the author`,
+            components: [],
+            allowedMentions: { parse: [] },
+        });
+    }
+
+    /**
      * The card's image, re-fetched from its review message. Fetching the
      * message gives a freshly signed attachment URL; the one stored at
      * submission time would have expired long before Christmas.

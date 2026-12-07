@@ -1,4 +1,5 @@
 import { Snowflake } from "discord.js";
+import { ObjectId } from "mongodb";
 
 /**
  * A card submitted for the Christmas 2026 card exchange.
@@ -9,9 +10,12 @@ import { Snowflake } from "discord.js";
  */
 export default interface ChristmasCard {
     authorId: Snowflake;
-    status: "pending" | "approved" | "rejected";
+    /** "replaced": superseded by an edit the author submitted later. */
+    status: "pending" | "approved" | "rejected" | "replaced";
     reviewMessageId: Snowflake;
     submittedAt: Date;
+    /** For an edit: the approved card this one replaces once it is approved itself. */
+    replaces?: ObjectId;
     reviewedBy?: Snowflake;
     recipientId?: Snowflake;
     deliveredAt?: Date;
