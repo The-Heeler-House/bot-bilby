@@ -10,7 +10,7 @@ import {
 } from "discord.js";
 import { Services } from "../../Services";
 import SlashCommand from "../SlashCommand";
-import { CHRISTMAS_DELIVERY_AT, channelIds } from "../../constants";
+import { CHRISTMAS_DELIVERY_AT, channelIds, devIds, roleIds } from "../../constants";
 import { isTHHorDevServer } from "../../Helper/EventsHelper";
 
 // Christmas 2026 card exchange. Temporary — remove after the event.
@@ -32,6 +32,13 @@ export default class ChristmasCommand extends SlashCommand {
     async execute(interaction: ChatInputCommandInteraction<CacheType>, services: Services) {
         if (!interaction.inGuild() || !isTHHorDevServer(interaction.guildId)) {
             await interaction.reply({ content: "The card exchange only runs inside The Heeler House!", flags: MessageFlags.Ephemeral });
+            return;
+        }
+
+        const isStaff = devIds.includes(interaction.user.id)
+            || (interaction.inCachedGuild() && interaction.member.roles.cache.has(roleIds.staff));
+        if (!services.state.state.christmasOpen && !isStaff) {
+            await interaction.reply({ content: "The Christmas card exchange hasn't started yet — keep an eye on announcements! 🎄", flags: MessageFlags.Ephemeral });
             return;
         }
 

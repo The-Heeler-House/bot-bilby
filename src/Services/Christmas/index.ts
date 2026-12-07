@@ -7,6 +7,7 @@
 import { AttachmentPayload, Client, Events, TextChannel } from "discord.js";
 import { WithId } from "mongodb";
 import DatabaseService from "../Database";
+import StateService from "../State";
 import ChristmasCard from "../Database/models/christmasCard";
 import { CHRISTMAS_DELIVERY_AT, THH_SERVER_ID, channelIds } from "../../constants";
 import * as logger from "../../logger";
@@ -20,12 +21,14 @@ export const CARD_DM_TEXT = "🎄 **Someone in The Heeler House sent you a Chris
 export default class ChristmasService {
     private client: Client;
     private database: DatabaseService;
+    private state: StateService;
     private delivering = false;
     private warnedTooFew = false;
 
-    constructor(client: Client, database: DatabaseService) {
+    constructor(client: Client, database: DatabaseService, state: StateService) {
         this.client = client;
         this.database = database;
+        this.state = state;
 
         client.once(Events.ClientReady, () => {
             // Runs every minute rather than on a one-off timer so that a
@@ -38,6 +41,8 @@ export default class ChristmasService {
 
     private async tick() {
         if (Date.now() < CHRISTMAS_DELIVERY_AT) return;
+        // Never opened with /begin: only staff test cards exist, don't send them.
+        if (!this.state.state.christmasOpen) return;
         try {
             await this.deliver();
         } catch (error) {
@@ -129,6 +134,22 @@ export default class ChristmasService {
 
         if (pending.length) logger.command(`Christmas cards: delivered ${delivered}, DM failed ${failed}.`);
         return { delivered, failed };
+    }
+
+    /**
+     * Deletes every card and its review post, e.g. to clear out staff test
+     * cards before opening the event. Returns how many cards were removed.
+     */
+    public async reset(): Promise<number> {
+        const cards = this.database.collections.christmasCards;
+        const all = await cards.find({}).toArray();
+        const channel = await this.client.channels.fetch(channelIds.christmasReview) as TextChannel;
+        for (const card of all) {
+            await channel.messages.delete(card.reviewMessageId).catch(() => {});
+        }
+        await cards.deleteMany({});
+        this.warnedTooFew = false;
+        return all.length;
     }
 
     /**

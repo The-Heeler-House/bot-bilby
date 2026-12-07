@@ -24,6 +24,7 @@ export default function getServices(
     // Services accessable to commands and events
     const database = new DatabaseService();
 
+    const state = new StateService();
     const s3 = new S3Service();
     // Bound how long archived media lives, as published in PRIVACY.md.
     s3.applyRetentionPolicy("media");
@@ -32,8 +33,8 @@ export default function getServices(
         commands,
         database,
         s3,
-        state: new StateService(),
-        christmas: new ChristmasService(client, database),
+        state,
+        christmas: new ChristmasService(client, database, state),
         pager: new PagerService(client),
         waitForDatabase: () => database.waitForConnection(),
     };

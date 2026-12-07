@@ -24,6 +24,7 @@ const defaultState: State = {
     ignoredChannels: [],
     pagedUsers: [],
     useS3: false,
+    christmasOpen: false,
 };
 
 export default class StateService {
@@ -151,6 +152,8 @@ export interface State {
     ignoredChannels: Snowflake[];
     pagedUsers: Snowflake[];
     useS3: boolean;
+    /** Christmas 2026: false = staff-only testing, true = open to everyone (set by /begin). */
+    christmasOpen: boolean;
 }
 
 export interface TrackedMessage {
