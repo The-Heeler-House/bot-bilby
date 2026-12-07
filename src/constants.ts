@@ -22,6 +22,7 @@ export const channelIds = {
     reactionLog: config.get<string>("channelIds.reactionLog"),
     announcements: config.get<string>("channelIds.announcements"),
     leadershipPings: config.get<string>("channelIds.leadershipPings"),
+    christmasReview: config.get<string>("channelIds.christmasReview"),
 };
 
 export const channelCategoryIds = {
@@ -43,3 +44,10 @@ export const THH_SERVER_ID = config.get<string>("serverId");
  * changing it in both of those places too.
  */
 export const DATA_RETENTION_DAYS = 30;
+
+/**
+ * When Christmas 2026 cards are delivered: 25 Dec 12:00 UTC, which is
+ * Christmas Day everywhere from Los Angeles (04:00) to Sydney (23:00).
+ * Submissions close at the same moment.
+ */
+export const CHRISTMAS_DELIVERY_AT = Date.UTC(2026, 11, 25, 12, 0, 0);

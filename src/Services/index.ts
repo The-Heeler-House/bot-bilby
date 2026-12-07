@@ -12,6 +12,7 @@ import StateService from "./State";
 import BilbyAPIService from "./BilbyAPI";
 import PagerService from "./Pager";
 import S3Service from "./S3";
+import ChristmasService from "./Christmas";
 
 export default function getServices(
     client: Client,
@@ -32,6 +33,7 @@ export default function getServices(
         database,
         s3,
         state: new StateService(),
+        christmas: new ChristmasService(client, database),
         pager: new PagerService(client),
         waitForDatabase: () => database.waitForConnection(),
     };
@@ -43,4 +45,5 @@ export interface Services {
     s3: S3Service;
     state: StateService;
     pager: PagerService;
+    christmas: ChristmasService;
 }

@@ -10,6 +10,7 @@ import Trigger from "./models/trigger";
 import MuteRoulette from "./models/muteroulette";
 import SpamDetection from "./models/spamDetection";
 import GuessLeaderboard from "./models/guess";
+import ChristmasCard from "./models/christmasCard";
 dotenv.config();
 
 // Add missing types for collections
@@ -62,6 +63,8 @@ export default class DatabaseService {
                 databases.bilby.collection<KeepyUppyData>("keepyUppy");
             this.collections.spamDetection =
                 databases.bilby.collection<SpamDetection>("spamDetection");
+            this.collections.christmasCards =
+                databases.bilby.collection<ChristmasCard>("christmasCards");
         } catch (error) {
             logger.error("Failed to connect to MongoDB database.", error);
             throw error;
@@ -80,4 +83,5 @@ export interface DatabaseCollections {
     commandBlacklist?: mongoDB.Collection<any>;
     keepyUppy?: mongoDB.Collection<KeepyUppyData>;
     spamDetection?: mongoDB.Collection<SpamDetection>;
+    christmasCards?: mongoDB.Collection<ChristmasCard>;
 }
