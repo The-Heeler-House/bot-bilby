@@ -40,12 +40,13 @@ export default class BilbyAPIService {
         if (Date.now() - this.caching.memberCount.lastCacheTimestamp >= 1 * 60 * 1000) {
             this.caching.memberCount.lastCacheTimestamp = Date.now()
 
-            let allMembers = guild.members.cache;
-            let onlineMembers = allMembers.filter((member) => ["online", "idle", "dnd"].includes(member.presence?.status));
+            // Discord's approximate counts need no privileged intent, so the
+            // online figure no longer depends on the Presence intent.
+            const counted = await this.client.guilds.fetch({ guild: guild.id, withCounts: true, force: true });
 
             this.caching.memberCount.value = {
-                all: allMembers.size,
-                online: onlineMembers.size
+                all: counted.approximateMemberCount ?? guild.memberCount,
+                online: counted.approximatePresenceCount ?? 0
             }
         }
 

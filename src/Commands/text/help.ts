@@ -1,4 +1,5 @@
 import { EmbedBuilder, Message } from "discord.js";
+import { prefixDisplay } from "../../Helper/PrefixHelper";
 import { Services } from "../../Services";
 import TextCommand, {
     TextCommandArgType,
@@ -137,11 +138,11 @@ export default class HelpCommand extends TextCommand {
             embed.addFields(
                 {
                     name: "Usage",
-                    value: `\`${process.env.PREFIX}${command.data.name}${command.data.arguments.length != 0 ? ` ${command.data.arguments.map((argument) => (argument.required ? `<${argument.name}>` : `[${argument.name}]`)).join(" ")}` : ""}\``,
+                    value: `\`${prefixDisplay()}${command.data.name}${command.data.arguments.length != 0 ? ` ${command.data.arguments.map((argument) => (argument.required ? `<${argument.name}>` : `[${argument.name}]`)).join(" ")}` : ""}\``,
                 },
                 {
                     name: "What are all these type?!",
-                    value: `To get help for type (like string, or number), type \`${process.env.PREFIX}help arg_type\``,
+                    value: `To get help for type (like string, or number), type \`${prefixDisplay()}help arg_type\``,
                 },
             );
 
@@ -168,7 +169,7 @@ export default class HelpCommand extends TextCommand {
                     .join("\n") // Join into 1 string with each command as a newline...
                     .match(/(?=[\s\S])(?:.*\n?){1,20}/g), // ... then split every 20 newlines for each page.
                 "Here's all the text-based commands you can run!\nAny commands you can't run are hidden.\n\n```\n",
-                `\n\`\`\`\nWant more information on a command? Run \`${process.env.PREFIX}${this.data.name} <command name>\`.`,
+                `\n\`\`\`\nWant more information on a command? Run \`${prefixDisplay()}${this.data.name} <command name>\`.`,
             );
 
             await paginatedMessage.send(message);

@@ -8,6 +8,7 @@ import * as logger from "./logger";
 import getServices from "./Services";
 import EventManager from "./Events";
 import { customEvents } from "./Events/BotEvent";
+import { setPrefixDisplay } from "./Helper/PrefixHelper";
 
 const client = new Client({
     intents: [
@@ -16,7 +17,6 @@ const client = new Client({
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.GuildMessageReactions,
         GatewayIntentBits.GuildMessageTyping,
-        GatewayIntentBits.GuildPresences,
         GatewayIntentBits.GuildVoiceStates,
         GatewayIntentBits.GuildMembers,
     ],
@@ -115,6 +115,7 @@ process.on("unhandledRejection", async (reason: any) => {
 });
 
 client.on(Events.ClientReady, async () => {
+    setPrefixDisplay(client.user.username);
     await commands.getSlashCommands(services);
     commands.getTextCommands(services);
     await commands.registerSlashCommands(client, services);

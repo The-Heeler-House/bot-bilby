@@ -1,4 +1,5 @@
 import { Message } from "discord.js";
+import { prefixDisplay } from "../../Helper/PrefixHelper";
 import { Services } from "../../Services";
 import TextCommand, { TextCommandBuilder } from "../TextCommand";
 import { devIds, roleIds } from "../../constants";
@@ -24,7 +25,7 @@ export default class RemoveTriggerCommand extends TextCommand {
         })) as unknown as Triggers;
         if (!trigger) {
             await message.reply(
-                `Error! No trigger with specified trigger ID found! Please use \`${process.env.PREFIX}list triggers\` to see the trigger list.`,
+                `Error! No trigger with specified trigger ID found! Please use \`${prefixDisplay()}list triggers\` to see the trigger list.`,
             );
             return;
         }

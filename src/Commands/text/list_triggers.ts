@@ -1,4 +1,5 @@
 import { Message } from "discord.js";
+import { prefixDisplay } from "../../Helper/PrefixHelper";
 import { Services } from "../../Services";
 import TextCommand, { TextCommandBuilder } from "../TextCommand";
 import { devIds, roleIds } from "../../constants";
@@ -23,7 +24,7 @@ export default class ListTriggersCommand extends TextCommand {
             .toArray()) as unknown as Triggers[];
         if (triggers.length == 0) {
             await message.reply(
-                `Error! No triggers yet. Refer to the help page for \`${process.env.PREFIX}add trigger <trigger>\` to create one.`,
+                `Error! No triggers yet. Refer to the help page for \`${prefixDisplay()}add trigger <trigger>\` to create one.`,
             );
             return;
         }
@@ -35,7 +36,7 @@ export default class ListTriggersCommand extends TextCommand {
                 .join("\n")
                 .match(/(?=[\s\S])(?:.*\n?){1,10}/g),
             `Listed ${triggers.length} triggers(s)!\n`,
-            `\nTo get information on a trigger, use, use \`${process.env.PREFIX}get trigger <trigger_id>\`.`,
+            `\nTo get information on a trigger, use, use \`${prefixDisplay()}get trigger <trigger_id>\`.`,
         );
 
         await paginatedMessage.send(message);

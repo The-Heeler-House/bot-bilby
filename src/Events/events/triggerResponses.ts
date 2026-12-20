@@ -5,6 +5,7 @@ import { isTHHorDevServer } from "../../Helper/EventsHelper";
 import Trigger from "../../Services/Database/models/trigger";
 import { WithId } from "mongodb";
 import { processResponse } from "../../Helper/DirectiveHelper";
+import { stripCommandPrefix } from "../../Helper/PrefixHelper";
 
 export default class TriggerResponseEvent extends BotEvent {
     public eventName = Events.MessageCreate;
@@ -26,7 +27,7 @@ export default class TriggerResponseEvent extends BotEvent {
         this.cleanupLastTriggered();
 
         if (!isTHHorDevServer(message.guildId)) return;
-        if (message.content.startsWith(process.env.PREFIX)) return;
+        if (stripCommandPrefix(message.content, client.user.id) !== null) return;
         if (message.author.bot) return;
 
         let triggers = (await services.database.collections.triggers

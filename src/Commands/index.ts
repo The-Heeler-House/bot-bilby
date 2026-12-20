@@ -16,6 +16,7 @@ import * as logger from "../logger";
 import { Services } from "../Services";
 import { isTHHorDevServer } from "../Helper/EventsHelper";
 import { canExecuteCommand } from "../Helper/PermissionHelper";
+import { stripCommandPrefix } from "../Helper/PrefixHelper";
 
 function parseTextArgs(data: TextCommandArgument[], rawArgs: string) {
     const processStringRegex =
@@ -339,8 +340,8 @@ export default class CommandPreprocessor {
     async onTextCommandPreprocess(message: Message, services: Services) {
         if (!isTHHorDevServer(message.guildId)) return;
 
-        if (!message.content.startsWith(process.env.PREFIX)) return;
-        let content = message.content.replace(process.env.PREFIX, "");
+        let content = stripCommandPrefix(message.content, message.client.user.id);
+        if (content === null) return;
         let commandName = [...this.textCommands.keys()].find((key) =>
             content.startsWith(key),
         );

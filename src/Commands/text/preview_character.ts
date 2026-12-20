@@ -1,4 +1,5 @@
 import { AttachmentBuilder, EmbedBuilder, Message } from "discord.js";
+import { prefixDisplay } from "../../Helper/PrefixHelper";
 import { Services } from "../../Services";
 import TextCommand, { TextCommandBuilder } from "../TextCommand";
 import { roleIds } from "../../constants";
@@ -27,7 +28,7 @@ export default class PreviewCharacterCommand extends TextCommand {
             })) as WithId<BotCharacter>;
         if (!character) {
             await message.reply(
-                `Error! No character with name ${args["character"]} found. Please use \`${process.env.PREFIX}list characters\` to see the character list.`,
+                `Error! No character with name ${args["character"]} found. Please use \`${prefixDisplay()}list characters\` to see the character list.`,
             );
             return;
         }
@@ -46,7 +47,7 @@ export default class PreviewCharacterCommand extends TextCommand {
             });
 
         await message.reply({
-            content: `Preview for character \`${character.name}\`. To set the character, use \`${process.env.PREFIX}set character ${character.name}\`. To remove the character, use \`${process.env.PREFIX}remove character ${character.name}\``,
+            content: `Preview for character \`${character.name}\`. To set the character, use \`${prefixDisplay()}set character ${character.name}\`. To remove the character, use \`${prefixDisplay()}remove character ${character.name}\``,
             files: [icon],
             embeds: [embed],
         });

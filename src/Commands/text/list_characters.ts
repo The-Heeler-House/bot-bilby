@@ -1,4 +1,5 @@
 import { Message } from "discord.js";
+import { prefixDisplay } from "../../Helper/PrefixHelper";
 import { Services } from "../../Services";
 import TextCommand, { TextCommandBuilder } from "../TextCommand";
 import { roleIds } from "../../constants";
@@ -23,7 +24,7 @@ export default class ListCharactersCommand extends TextCommand {
 
         if (characters.length <= 0) {
             await message.reply(
-                `Error! No characters yet. Refer to the help page for \`${process.env.PREFIX}set character\` on how to create one.`,
+                `Error! No characters yet. Refer to the help page for \`${prefixDisplay()}set character\` on how to create one.`,
             );
         }
 
@@ -34,7 +35,7 @@ export default class ListCharactersCommand extends TextCommand {
                 .join("\n")
                 .match(/(?=[\s\S])(?:.*\n?){1,10}/g),
             `Listed ${characters.length} character(s)!\n`,
-            `\nTo preview a character, use \`${process.env.PREFIX}preview character <name>\`. To create a character, refer to the help page for \`${process.env.PREFIX}set character\``,
+            `\nTo preview a character, use \`${prefixDisplay()}preview character <name>\`. To create a character, refer to the help page for \`${prefixDisplay()}set character\``,
         );
 
         await paginatedMessage.send(message);

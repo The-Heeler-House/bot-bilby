@@ -1,4 +1,5 @@
 import { Message } from "discord.js";
+import { prefixDisplay } from "../../Helper/PrefixHelper";
 import { Services } from "../../Services";
 import TextCommand, { TextCommandBuilder } from "../TextCommand";
 import { roleIds } from "../../constants";
@@ -27,7 +28,7 @@ export default class RemoveCharacterCommand extends TextCommand {
             })) as unknown as BotCharacter;
         if (!character) {
             await message.reply(
-                `Error! No character with name ${args["character"]} found. Please use \`${process.env.PREFIX}list characters\` to see the character list.`,
+                `Error! No character with name ${args["character"]} found. Please use \`${prefixDisplay()}list characters\` to see the character list.`,
             );
             return;
         }
