@@ -53,6 +53,7 @@ export default class GrinchStaffCommand extends SlashCommand {
             .addBooleanOption(o => o.setName("rehearsal").setDescription("Staff-only rehearsal (wipe it after with reset)")))
         .addSubcommand(s => s.setName("check").setDescription("Check Bilby has every permission the hunt needs (changes nothing)"))
         .addSubcommand(s => s.setName("status").setDescription("Where the hunt is at (staff only)"))
+        .addSubcommand(s => s.setName("settings").setDescription("See and change the game settings live (staff only)"))
         .addSubcommand(s => s.setName("pause").setDescription("Freeze everything"))
         .addSubcommand(s => s.setName("resume").setDescription("Unfreeze"))
         .addSubcommand(s => s.setName("continue").setDescription("End the stun after posting the prize follow-up"))
@@ -107,6 +108,7 @@ export default class GrinchStaffCommand extends SlashCommand {
         switch (o.getSubcommand()) {
             case "start": return void await done(await grinch.start(!!o.getBoolean("rehearsal")));
             case "status": return void await done(grinch.status());
+            case "settings": return void await interaction.editReply({ ...grinch.settingsPanel(), allowedMentions: { parse: [] } });
             case "pause": return void await done(await grinch.pause());
             case "resume": return void await done(await grinch.resume());
             case "continue": return void await done(await grinch.continueStun());

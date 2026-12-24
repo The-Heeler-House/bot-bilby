@@ -418,6 +418,7 @@ It's hidden from members by default (Manage Messages), and also checks for the s
 | `defeat` | | Forces the defeat. |
 | `results` | `public` (yes/no) | Section 6.2. |
 | `participants` | `give_role` (yes/no) | The participant list as a CSV; with `give_role`, hands out the Christmas 2026 role (6.1). |
+| `settings` | | A private panel with the live settings: cooldown, damage, crits, heists, blizzards, vote, stun, healing and raid channels. Changes work straight away; anything already running keeps its old length. |
 | `reset` | | Only on a rehearsal, or before or after the real hunt. Puts back everything stolen, deletes the board, wipes all players and stats, and keeps the waypoint times. |
 
 ### 7.2 Member commands
@@ -429,7 +430,7 @@ It's hidden from members by default (Manage Messages), and also checks for the s
 
 ### 7.3 Tuning defaults
 
-These are in `DEFAULT_TUNING` in `src/Services/GrinchHunt/index.ts`. Any of them can be overridden with a `grinch.tuning` object in the config, which then needs a restart.
+These are in `DEFAULT_TUNING` in `src/Services/GrinchHunt/index.ts`. Any of them can be overridden with a `grinch.tuning` object in the config, which then needs a restart. The 17 settings staff are most likely to need, plus the raid channels, can also be changed live with `/grinchstaff settings` (`src/Services/GrinchHunt/settings.ts`). Those changes are saved with the event, so they survive restarts and `reset`. Each one has a safe range, and typing `default` puts it back.
 
 | Key | Default | Key | Default |
 |---|---|---|---|
@@ -525,7 +526,7 @@ They're fixed IDs handled by one global InteractionCreate event, so old messages
 
 ### 8.5 Testing
 
-A fake-client run of the whole fight passes **85 checks**:
+A fake-client run of the whole fight passes **97 checks**:
 - **Getting started:** nobody plays before the start; the board posts in the board channel; the board channel's name and topic update and are restored on reset; throws are public and show his health; cooldowns; My stats.
 - **Throws and blizzards:** points equal the raw roll; a blizzard at 8 throwers.
 - **Cheer:** one mug a day, none to yourself, and a guaranteed crit.

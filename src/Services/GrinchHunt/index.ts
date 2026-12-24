@@ -15,6 +15,8 @@ import {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
+    ChannelSelectMenuBuilder,
+    ChannelType,
     Client,
     EmbedBuilder,
     Events,
@@ -22,6 +24,7 @@ import {
     Message,
     MessageCreateOptions,
     SnowflakeUtil,
+    StringSelectMenuBuilder,
     TextChannel,
     escapeMarkdown,
     PermissionFlagsBits,
@@ -32,6 +35,7 @@ import GrinchPlayer from "../Database/models/grinchPlayer";
 import { THH_SERVER_ID, devIds, roleIds } from "../../constants";
 import * as logger from "../../logger";
 import { RIDDLES, isCorrect, line } from "./lines";
+import { SETTINGS, applySettings, current, isChanged, parse, show, showDefault } from "./settings";
 
 // ---------------------------------------------------------------- config
 
@@ -65,6 +69,9 @@ const DEFAULT_TUNING = {
 export const TUNING: typeof DEFAULT_TUNING = config.has("grinch.tuning")
     ? { ...DEFAULT_TUNING, ...config.get<Partial<typeof DEFAULT_TUNING>>("grinch.tuning") }
     : DEFAULT_TUNING;
+/** The starting values. TUNING itself changes with /grinchstaff settings. */
+export const DEFAULTS = structuredClone(TUNING);
+export const DEFAULT_CHANNELS = [...GRINCH.heistChannelIds];
 
 const TICK_MS = 15 * 1000;
 const MIN = 60 * 1000;
@@ -180,6 +187,7 @@ export default class GrinchHuntService {
 
     private async load() {
         this.ev = await this.events.findOne({ _id: "event" });
+        applySettings(this.ev?.settings);
         this.loaded = true;
         if (this.ev && RUNNING.includes(this.ev.status)) {
             // Re-attach the board; post a fresh one if it's gone.
@@ -1317,6 +1325,74 @@ export default class GrinchHuntService {
         return `${ok ? "✅ **Bilby has everything he needs.**" : "⚠️ **Some permissions are missing.**"}\n${lines.join("\n")}`;
     }
 
+    // ------------------------------------------------------------ live settings
+
+    /** The private staff panel. The nonce makes Discord forget the last pick, so the same setting can be opened again. */
+    public settingsPanel(notice = "") {
+        const nonce = Date.now().toString(36);
+        const row = (s: typeof SETTINGS[number]) => `${isChanged(s) ? "✏️" : "▫️"} ${s.label}: **${show(s, current(s))}**${isChanged(s) ? ` (default ${showDefault(s)})` : ""}`;
+        return {
+            content: notice,
+            embeds: [new EmbedBuilder()
+                .setTitle("⚙️ Grinch Hunt settings")
+                .setColor(0x3a7d44)
+                .setDescription(`${SETTINGS.map(row).join("\n")}\n\n🦹 **Raid channels:** ${GRINCH.heistChannelIds.map(id => `<#${id}>`).join(" ")}`)
+                .setFooter({ text: "Changes work straight away and survive restarts. Anything already running keeps its old length." })],
+            components: [
+                new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
+                    .setCustomId(`grinch:set-pick:${nonce}`).setPlaceholder("Pick a setting to change")
+                    .addOptions(SETTINGS.map(s => ({ label: s.label, value: s.key, description: `Now ${show(s, current(s))}` })))),
+                new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(new ChannelSelectMenuBuilder()
+                    .setCustomId(`grinch:set-channels:${nonce}`).setPlaceholder("Pick the raid channels")
+                    .setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(10).setDefaultChannels(GRINCH.heistChannelIds.slice(0, 10))),
+                new ActionRowBuilder<ButtonBuilder>().addComponents(
+                    new ButtonBuilder().setCustomId("grinch:set-refresh").setLabel("Refresh").setEmoji("🔄").setStyle(ButtonStyle.Secondary)),
+            ],
+        };
+    }
+
+    public changeSetting(key: string, input: string, by: string): Promise<string> {
+        return this.run(async () => {
+            const s = SETTINGS.find(s => s.key === key);
+            if (!s) return "❌ I don't know that setting.";
+            const value = parse(s, input);
+            if (typeof value === "string") return `❌ ${value} Nothing changed.`;
+            const before = show(s, current(s));
+            const ev = this.ensureEvent();
+            ev.settings = { ...ev.settings, [key]: value };
+            applySettings(ev.settings);
+            // The next heist was already timed with the old gap.
+            const gap = ev.act === 3 ? "heistEveryAct3Min" : "heistEveryMin";
+            const retimed = key === gap && ev.status === "live" && !ev.heist && !this.heistPosting;
+            if (retimed) this.scheduleHeist();
+            this.dirty(); this.save(true);
+            logger.command(`Grinch Hunt: ${by} changed ${key} from ${before} to ${show(s, value)}.`);
+            return `✅ **${s.label}**: ${before} → **${show(s, value)}**${retimed ? ". The next heist was re-timed." : ""}`;
+        });
+    }
+
+    public async changeRaidChannels(ids: string[], by: string): Promise<string> {
+        const guild = await this.client.guilds.fetch(THH_SERVER_ID);
+        const me = await guild.members.fetchMe();
+        const F = PermissionFlagsBits;
+        const noTheft: string[] = [];
+        for (const id of ids) {
+            if (id === GRINCH.boardChannelId && !this.boardSharesEventChannel) return `❌ Nobody can talk in <#${id}>, so he can't raid it. Nothing changed.`;
+            const channel = await guild.channels.fetch(id).catch(() => null);
+            const perms = channel && me.permissionsIn(channel);
+            if (!perms?.has([F.ViewChannel, F.SendMessages, F.ReadMessageHistory])) return `❌ Bilby can't see or post in <#${id}>. Nothing changed.`;
+            if (!perms.has(F.ManageChannels)) noTheft.push(id);
+        }
+        return await this.run(async () => {
+            const ev = this.ensureEvent();
+            ev.settings = { ...ev.settings, heistChannels: ids };
+            applySettings(ev.settings);
+            this.save(true);
+            logger.command(`Grinch Hunt: ${by} set the raid channels to ${ids.join(", ")}.`);
+            return `✅ He now raids ${ids.map(id => `<#${id}>`).join(" ")}.${noTheft.length ? ` ⚠️ Bilby can't edit ${noTheft.map(id => `<#${id}>`).join(" ")}, so he won't steal anything there.` : ""}`;
+        });
+    }
+
     public status(): string {
         const ev = this.ev;
         if (!ev) return "No hunt set up yet.";
@@ -1515,9 +1591,9 @@ export default class GrinchHuntService {
             const waypoints = ev?.waypoints.map(w => ({ hpFraction: w.hpFraction, at: w.at }));
             const removed = await this.players.deleteMany({});
             if (this.saveTimer) clearTimeout(this.saveTimer);
-            this.ev = { ...newEvent(), ...(waypoints ? { waypoints } : {}) };
+            this.ev = { ...newEvent(), ...(waypoints ? { waypoints } : {}), ...(ev?.settings ? { settings: ev.settings } : {}) };
             await this.events.replaceOne({ _id: "event" }, this.ev, { upsert: true });
-            return `🧹 Reset. Cleared ${removed.deletedCount} players. Waypoint times were kept.`;
+            return `🧹 Reset. Cleared ${removed.deletedCount} players. Waypoint times and settings were kept.`;
         });
     }
 }

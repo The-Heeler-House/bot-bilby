@@ -50,6 +50,8 @@ export default interface GrinchEvent {
     hp: number;
     act: 1 | 2 | 3;
     waypoints: GrinchWaypoint[];
+    /** Changes made with /grinchstaff settings, as staff typed them. Anything missing uses its default. */
+    settings?: Record<string, number | [number, number] | string[]>;
     pacing: number;
     boardMessageId?: Snowflake;
     /** The board channel's own name and topic, put back on reset. */
