@@ -287,7 +287,7 @@ export default class GrinchHuntService {
         ev.status = "stunned";
         ev.stun = { beat, until: new Date(Date.now() + TUNING.stunMaxMin * MIN) };
         this.endBlizzard();
-        this.announce(`${line(beat === "66" ? "stun66" : "stun33")}\n🗳️ He's stunned! Vote on how we chase him in <#${GRINCH.eventChannelId}>.`);
+        this.announce(`${line(beat === "66" ? "stun66" : "stun33")}\n🗳️ He's stunned! Vote below on how we chase him. 👇`);
         this.openVote(beat);
         this.save(true);
     }
@@ -295,8 +295,10 @@ export default class GrinchHuntService {
     private openVote(beat: GrinchBeat) {
         const options = VOTE_OPTIONS[beat];
         const endsAt = new Date(Date.now() + TUNING.voteMin * MIN);
-        this.ev.vote = { beat, options: options.map(o => o.id), ballots: {}, endsAt, channelId: GRINCH.eventChannelId, messageId: "", closed: false };
-        this.post(GRINCH.eventChannelId, this.voteMessage()).then(msg => {
+        // Only two votes all hunt, so they sit with the big moments in small updates.
+        const channelId = GRINCH.updatesChannelId || GRINCH.eventChannelId;
+        this.ev.vote = { beat, options: options.map(o => o.id), ballots: {}, endsAt, channelId, messageId: "", closed: false };
+        this.post(channelId, this.voteMessage()).then(msg => {
             if (msg && this.ev?.vote?.beat === beat) { this.ev.vote.messageId = msg.id; this.save(true); }
         });
     }
@@ -910,7 +912,8 @@ export default class GrinchHuntService {
             if (vote.messageId) this.channel(vote.channelId).then(c => c.messages.edit(vote.messageId, this.voteMessage())).catch(() => null);
             this.save();
             const o = VOTE_OPTIONS[vote.beat].find(x => x.id === option);
-            return { content: `🗳️ <@${userId}> voted **${o.emoji} ${o.label}**! (+25)` };
+            // Private, so a busy vote doesn't flood the updates channel; the vote post shows live counts.
+            return { content: `🗳️ You voted **${o.emoji} ${o.label}**! (+25)`, ephemeral: true };
         });
     }
 

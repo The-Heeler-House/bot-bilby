@@ -50,10 +50,10 @@ Bilby finds every channel by its ID, so renaming them is fine. The names here an
 
 | Channel | ID | Used for |
 |---|---|---|
-| Event channel | `1585704455989362889` | Members chat and play here: the play-by-play (hits, cheer, votes, riddles, riddle solves, blizzards, quiet taunts, his opening line). `/snowball` and `/cheer` only work here. |
+| Event channel | `1585704455989362889` | Members chat and play here: the play-by-play (hits, cheer, riddles, riddle solves, blizzards, quiet taunts, his opening line). `/snowball` and `/cheer` only work here. |
 | Board channel | `1585718190540071033` | Read-only for members. It holds only the live board (3.3). Its **name and topic** show his health too, e.g. `❄️┃grinch-61┃▰▰▰▰▰▰▱▱▱▱`. |
 | Server announcements | `961056736398172200` | Staff's big posts: the takeover (`bilby, announce`) and the day 12 announcement. Bilby posts nothing here automatically. |
-| Small updates | `1582034503017304274` | The big moments, **only here**: the 66% and 33% prize drops (with a pointer to vote in the event channel), vote results with his reaction, "the chase is back on" and "up on the rooftops", cornered, the finale and last stand, and the defeat with the Final Blow. |
+| Small updates | `1582034503017304274` | The big moments, **only here**: the 66% and 33% prize drops, the two votes, vote results with his reaction, "the chase is back on" and "up on the rooftops", cornered, the finale and last stand, and the defeat with the Final Blow. |
 | Raid channels | `962936076404686859` (off-topic), `1585704455989362889` (event), `961057412465438822`, `1012812013795295233`, `1448942142306258975` | Where heists can appear, and where he steals emoji or topics. |
 
 ### 1.4 Milestone times
@@ -104,12 +104,11 @@ Every number here is a default in `src/Services/GrinchHunt/index.ts` (section 7.
 The channel should feel lively, so these post publicly:
 - snowball hits, including ones thrown from the board button
 - cheer
-- votes
 - riddle solves
 - `/grinch leaderboard`
 
 These are private, so they never flood the chat:
-- refusals: on cooldown, stunned, cornered, paused, already voted, already pressed, a wrong riddle answer, or the wrong channel
+- your own vote confirmation, and refusals: on cooldown, stunned, cornered, paused, already voted, already pressed, a wrong riddle answer, or the wrong channel
 - the board's My stats, Leaderboard and How to play buttons
 - `/grinch help`
 
@@ -237,11 +236,11 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 ### 3.7 The 66% and 33% beats
 
 1. He's **stunned**:
-   - His line is posted in small updates, with a pointer to vote in the event channel.
+   - His line is posted in small updates, with the vote right under it.
    - Any blizzard ends.
    - Throws are refused: "He's digging through the snow for what he dropped. Hold fire!"
    - Riddles can't be answered.
-2. **The vote opens** in the event channel and lasts **15 minutes**:
+2. **The vote opens** in small updates, right under his line, and lasts **15 minutes**. There are only two votes all hunt, so they sit with the big moments:
 
    | Beat | Option | Next act |
    |---|---|---|
@@ -251,7 +250,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
    | 33% | 🤫 **Sneak up quietly** | Snowballs do 25% more. Only elf rallies can start blizzards. |
 
    - The post updates its counts live.
-   - Each member gets one vote, worth **+25**, with a public "🗳️ @user voted …! (+25)".
+   - Each member gets one vote, worth **+25**. The confirmation is private ("🗳️ You voted …! (+25)"), so a busy vote doesn't flood the channel.
    - **When it closes:** the most votes wins, and a tie is decided at random. The post changes to "🗳️ **The elves have decided!**", the result and his in-character reaction go to small updates.
 3. **A staff elf posts the prize:** the icon contest at 66%, the poem contest at 33%.
 4. **It carries on** when both of these are true:
