@@ -17,6 +17,8 @@ export interface GrinchHeist {
     needed: number;
     rescuers: Snowflake[];
     endsAt: Date;
+    /** A big heist: longer, needs more elves, worth more. */
+    big?: boolean;
 }
 
 export interface GrinchRiddle {

@@ -70,7 +70,8 @@ export default class GrinchStaffCommand extends SlashCommand {
             .addChannelOption(o => o.setName("channel").setDescription("Where (default: the event channel)").addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)))
         .addSubcommand(s => s.setName("rally").setDescription("Elf rally: start a blizzard now"))
         .addSubcommand(s => s.setName("heist").setDescription("Start a heist now")
-            .addChannelOption(o => o.setName("channel").setDescription("Where (default: a busy raid channel)").addChannelTypes(ChannelType.GuildText)))
+            .addChannelOption(o => o.setName("channel").setDescription("Where (default: a busy raid channel)").addChannelTypes(ChannelType.GuildText))
+            .addBooleanOption(o => o.setName("big").setDescription("Big heist: 5 to 10 minutes, needs 3× the elves (default: random)")))
         .addSubcommand(s => s.setName("riddle").setDescription("Post a riddle")
             .addStringOption(o => o.setName("question").setDescription("The riddle").setRequired(true))
             .addStringOption(o => o.setName("answers").setDescription("Accepted answers, separated by |").setRequired(true)))
@@ -139,7 +140,7 @@ export default class GrinchStaffCommand extends SlashCommand {
                 const sent = await channel.send({ content: `**Grinch Bilby:** ${text}`, allowedMentions: { parse: [] } }).catch(() => null);
                 return void await done(sent ? `🦹 Posted: ${sent.url}` : "Couldn't post.");
             }
-            case "heist": return void await done(await grinch.forceHeist(o.getChannel("channel")?.id));
+            case "heist": return void await done(await grinch.forceHeist(o.getChannel("channel")?.id, o.getBoolean("big") ?? undefined));
             case "riddle": {
                 const answers = o.getString("answers", true).split("|").map(a => a.trim()).filter(Boolean);
                 if (!answers.length) return void await done("Give at least one answer.");

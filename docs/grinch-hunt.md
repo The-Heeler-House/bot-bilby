@@ -201,17 +201,28 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 
 - **When:** the first comes 60 to 120 minutes after the start. Each later one is a fresh random gap after the last ends: 60 to 120 minutes, or 30 to 60 once it's act 3. A heist only starts while the hunt is live, so if one comes due during a stun or pause, it waits until play resumes.
 - **Where:** a random raid channel with a message in the last **10 minutes**, judged by the age of its last message, without reading it. If none qualifies, it tries again in 5 minutes. Staff can start one anywhere with `/grinchstaff heist channel:`.
+- **Two sizes:**
+
+  | | Normal | **Big heist** (about 1 in 3) |
+  |---|---|---|
+  | Lasts | 2 to 3 minutes | **5 to 10 minutes** |
+  | Elves needed | 8 (12 in act 3) | 24 (36 in act 3) |
+  | Foiled | 3% hit, +150 each | 9% hit, +300 each |
+  | Lost | heals 2% | heals 4% |
+
+  The cookie trap cuts the elves needed by 25%, never below 2. Staff can choose the size with `/grinchstaff heist big:true` or `big:false`.
 - **The post:**
   > 🦹 **Grinch Bilby:** {heist line}
-  > **HEIST!** 5 different elves must press **Stop him!** {in 90 seconds}. Elves so far: **3 of 5**
+  > **HEIST!** 8 different elves must press **Stop him!** Time runs out {in 3 minutes}. Elves so far: **3 of 8**
   >
   > [🛑 Stop him!]
-- **Needed:** **5** different people within **90 seconds**. It's 7 in act 3, 2 fewer under the cookie trap, and never fewer than 2. Each press updates the counter. Pressing twice is refused privately.
+
+  A big heist starts with 🚨 and reads "**BIG HEIST!** He's going for the whole channel! … Call everyone in!". Each press updates the counter. Pressing twice is refused privately.
 - **Foiled** the moment the last elf presses:
   - He takes 3% of 500,000 × pacing, doubled under the cookie trap. This only happens while he's live or in the finale.
-  - Every rescuer gets **+150** and a heist credit.
+  - Every rescuer gets **+150** (+300 for a big heist) and a heist credit.
   - The oldest theft is put back.
-  - The post becomes "✅ **HEIST FOILED!** @… stopped him! (+150 each, −N grump)" with a foiled line.
+  - The post becomes "✅ **HEIST FOILED!** @… stopped him! (+150 each, −N grump)" with a foiled line. With more than 12 rescuers it shows a count instead of names.
 - **Failed** when time runs out:
   - He heals 2% (section 3.10), only while live.
   - He steals something.
@@ -235,7 +246,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
    | Beat | Option | Next act |
    |---|---|---|
    | 66% | 👣 **Follow the footprints** | The riddle trail (3.8). |
-   | 66% | 🍪 **Set a cookie trap** | Heists need 2 fewer elves and do double damage. Snowballs do 20% less. |
+   | 66% | 🍪 **Set a cookie trap** | Heists need 25% fewer elves and do double damage. Snowballs do 20% less. |
    | 33% | 🔔 **Wake the whole house** | Blizzards need 6 throwers. He heals twice as fast when it's quiet. |
    | 33% | 🤫 **Sneak up quietly** | Snowballs do 25% more. Only elf rallies can start blizzards. |
 
@@ -334,7 +345,7 @@ pacing    = clamp(pacing, 0.02, finale or past the target time ? 5 : 2.5)
 | Source | Points |
 |---|---|
 | Snowball | The number shown in the reply: roll × crit × blizzard × vote modifier, not pacing |
-| Foiled heist | +150 to each rescuer |
+| Foiled heist | +150 to each rescuer, +300 for a big heist |
 | Riddle | +200 for the first 10 solvers, then +50 |
 | Vote | +25 |
 | Cheer sent | +25 |
@@ -389,7 +400,7 @@ It's hidden from members by default (Manage Messages), and also checks for the s
 | `react` | `message_link`, `emoji` | Bilby reacts. |
 | `line` | `trigger` (any line bank key except the refusals), `channel` | Posts a random line for that trigger, prefixed `**Grinch Bilby:**`. |
 | `rally` | | The elf rally blizzard (3.5). |
-| `heist` | `channel` (default: a busy raid channel) | Starts a heist now. Live only, one at a time. |
+| `heist` | `channel` (default: a busy raid channel), `big` (default: random) | Starts a heist now. Live only, one at a time. |
 | `riddle` | `question`, `answers` (separated by `\|`) | Posts a riddle now. Live only. |
 | `waypoints` | `t66`, `t33`, `t1` | Sets pacing targets. Accepts `21:30` or `9:30pm` (EST, the next time that comes round), `2026-12-25 09:00` (EST), a Discord timestamp `<t:…>`, or Unix seconds. Works before `start` too. |
 | `hp` | `action` (set/damage/heal), `amount` | Changes his health by hand, clamped to the current floor and ceiling. Landing on the floor triggers the beat. |
@@ -412,7 +423,7 @@ These are in `DEFAULT_TUNING` in `src/Services/GrinchHunt/index.ts`. Any of them
 
 | Key | Default | Key | Default |
 |---|---|---|---|
-| `maxHp` | 500000 | `heistWindowSec` | 90 |
+| `maxHp` | 500000 | `heistWindowMin` / `bigHeistWindowMin` | [2, 3] / [5, 10] |
 | `dmgMin` / `dmgMax` | 80 / 120 | `heistActiveMin` | 10 |
 | `critChance` / `critMult` | 0.1 / 3 | `heistHit` / `heistHeal` | 0.03 / 0.02 |
 | `cooldownMin` | 10 | `cosmeticTheft` | true |
@@ -423,7 +434,7 @@ These are in `DEFAULT_TUNING` in `src/Services/GrinchHunt/index.ts`. Any of them
 | `rallyGapMin` | 60 | `stunMaxMin` / `voteMin` / `finaleMin` | 30 / 15 / 10 |
 | `heistEveryMin` | [60, 120] | `riddleHit` / `riddleFirstN` | 0.005 / 10 |
 | `heistEveryAct3Min` | [30, 60] | `riddleRetrySec` / `autoRiddles` | 30 / 3 |
-| `heistNeeded` / `heistNeededAct3` | 5 / 7 | `pacingMin` / `pacingMax` / `pacingLate` | 0.02 / 2.5 / 5 |
+| `heistNeeded` / `heistNeededAct3` | 8 / 12 (`bigHeistMult` 3, `bigHeistChance` 0.33) | `pacingMin` / `pacingMax` / `pacingLate` | 0.02 / 2.5 / 5 |
 
 ### 7.4 Permissions Bilby needs
 
@@ -504,7 +515,7 @@ They're fixed IDs handled by one global InteractionCreate event, so old messages
 
 ### 8.5 Testing
 
-A fake-client run of the whole fight passes **57 checks**:
+A fake-client run of the whole fight passes **60 checks**:
 - **Getting started:** nobody plays before the start; the board posts in the board channel; the board channel's name and topic update and are restored on reset; throws are public and show his health; cooldowns; My stats.
 - **Throws and blizzards:** points equal the raw roll; a blizzard at 8 throwers.
 - **Cheer:** one mug a day, none to yourself, and a guaranteed crit.
