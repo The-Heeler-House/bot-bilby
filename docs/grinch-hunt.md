@@ -22,8 +22,8 @@ Temporary feature: delete it after the event, along with the card exchange. File
 | **66% beat**, ~22:00 Dec 24 | He's stunned: *"ARGHHH! You knocked it right out of my sack! I DROPPED THE PRIZE WINNER!"* The chase vote opens. A staff elf posts the **server icon contest winner** (Nitro plus role), then runs `/grinchstaff continue`. If nobody does, it carries on by itself 30 minutes after the stun. | Bot, then staff |
 | Act 2 (66% to 33%), overnight to ~14:00 Dec 25 | 👣 Follow the footprints (riddle trail) or 🍪 the cookie trap, whichever won the vote. | Everyone |
 | **33% beat**, ~14:00 Dec 25 | He's stunned again: *"NOT AGAIN! Stop hitting the SACK! There goes the POEM CONTEST WINNER!"* A staff elf posts the **poem contest winner**. There's a second vote, then `continue` or the automatic carry-on. | Bot, then staff |
-| Act 3 (33% to 1%), to ~21:45 Dec 25 | The rooftops: heists come twice as often. 🔔 Wake the whole house or 🤫 sneak up quietly, whichever won. | Everyone |
-| **Cornered** (1%), ~21:45 Dec 25 | He's stuck at 1% and snowballs are refused. He waits there as long as needed. | Bot |
+| Act 3 (33% to 1%), to ~21:30 Dec 25 | The rooftops: heists come twice as often. 🔔 Wake the whole house or 🤫 sneak up quietly, whichever won. | Everyone |
+| **Cornered** (1%), ~21:30 Dec 25 | He's stuck at 1% and snowballs are refused. He waits there as long as needed. | Bot |
 | **Finale**, ~21:50 Dec 25 | `/grinchstaff finale` opens a roughly 10 minute last stand. Whoever deals the last hit gets the **Final Blow**, he flees, and everything stolen is put back. Staff then post the **day 12 Christmas Day announcement**. | Staff, then everyone |
 | After | `/grinchstaff results` lists the winners for staff to give roles by hand, and `results public:true` posts the summary. `bilby, set character Santa Bilby` (freed in time for Christmas) or `Bot Bilby` turns him back. | Staff |
 
@@ -64,7 +64,7 @@ Pacing aims for these times (section 4). They're **built in** through `grinch.wa
 |---|---|---|
 | `t66` | Icon contest beat | Dec 24, 22:00 EST |
 | `t33` | Poem contest beat | Dec 25, 14:00 EST |
-| `t1` | Cornered | Dec 25, 21:45 EST. Staff run `finale` around 21:50, so the Final Blow lands around 22:00, just before the day 12 announcement. |
+| `t1` | Cornered | Dec 25, 21:30 EST. He waits on the roof until staff run `finale`. Run it around 21:50 for a Final Blow around 22:00, before the day 12 announcement. |
 
 To move one, for example: `/grinchstaff waypoints t33:2026-12-25 15:00`. Pacing re-aims within a couple of minutes. A busy server can still arrive a little early, and the prize drop happens as soon as he reaches it.
 
@@ -498,7 +498,7 @@ They're fixed IDs handled by one global InteractionCreate event, so old messages
     "heistChannelIds": ["962936076404686859", "1585704455989362889", "961057412465438822", "1012812013795295233", "1448942142306258975"],
     "takeoverAt": "2026-12-24T18:30:00Z",
     "participantRoleId": "1583873373203730713",
-    "waypoints": ["2026-12-25T03:00:00Z", "2026-12-25T19:00:00Z", "2026-12-26T02:45:00Z"]
+    "waypoints": ["2026-12-25T03:00:00Z", "2026-12-25T19:00:00Z", "2026-12-26T02:30:00Z"]
 }
 ```
 
