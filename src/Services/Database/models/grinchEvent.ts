@@ -43,6 +43,7 @@ export default interface GrinchEvent {
     _id: "event";
     status: GrinchStatus;
     pausedFrom?: GrinchStatus;
+    pausedAt?: Date;
     /** Rehearsal: everything runs, but only staff can play. */
     testMode: boolean;
     maxHp: number;

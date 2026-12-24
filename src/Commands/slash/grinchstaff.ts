@@ -163,14 +163,18 @@ export default class GrinchStaffCommand extends SlashCommand {
                 if (!o.getBoolean("give_role")) {
                     return void await interaction.editReply({ content: summary + "\nRun again with `give_role:true` to hand out the Christmas 2026 role.", files: [file] });
                 }
-                await interaction.editReply({ content: `${summary}\n⏳ Giving out the role…`, files: [file] });
+                const patience = "With lots of people this can outlast this message (15 minutes). It keeps going: run it again to see how far it is.";
+                await interaction.editReply({ content: `${summary}\n⏳ Giving out the role… ${patience}`, files: [file] });
                 const r = await grinch.giveParticipantRole((n, total) => {
-                    interaction.editReply({ content: `${summary}\n⏳ Giving out the role… ${n} of ${total} checked` }).catch(() => null);
+                    interaction.editReply({ content: `${summary}\n⏳ Giving out the role… ${n} of ${total} checked. ${patience}` }).catch(() => null);
                 }).catch(error => ({ error: String(error?.message ?? error) }));
-                if ("error" in r) return void await done(`${summary}\n❌ ${r.error}`);
-                return void await done([
+                // After 15 minutes Discord refuses the edit; the totals are in the bot log either way.
+                const report = (content: string) => done(content).catch(() => null);
+                if ("error" in r) return void await report(`${summary}\n❌ ${r.error}`);
+                return void await report([
                     summary,
                     `✅ Role given to **${r.given}** · already had it **${r.already}** · left the server **${r.left}**`,
+                    r.unchecked ? `⚠️ Discord didn't answer for **${r.unchecked}**. Run it again to catch them.` : null,
                     r.failed.length ? `❌ Couldn't give it to ${r.failed.length} (does Bilby have Manage Roles, and is his role above it?): ${r.failed.slice(0, 30).map(id => `\`${id}\``).join(" ")}` : null,
                 ].filter(Boolean).join("\n"));
             }

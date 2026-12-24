@@ -220,7 +220,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 
   A big heist starts with 🚨 and reads "**BIG HEIST!** He's going for the whole channel! … Call everyone in!". Each press updates the counter. Pressing twice is refused privately.
 - **Foiled** the moment the last elf presses:
-  - He takes 3% of 500,000 × pacing, doubled under the cookie trap. This only happens while he's live or in the finale.
+  - He takes 3% of 500,000 × pacing, doubled under the cookie trap. This only happens while he's live: in the finale only snowballs hurt him, so nobody misses out on the Final Blow.
   - Every rescuer gets **+150** (+300 for a big heist) and a heist credit.
   - The oldest theft is put back.
   - The post becomes "✅ **HEIST FOILED!** @… stopped him! (+150 each, −N grump)" with a foiled line. With more than 12 rescuers it shows a count instead of names.
@@ -251,7 +251,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
    | 33% | 🔔 **Wake the whole house** | Blizzards need 6 throwers. He heals twice as fast when it's quiet. |
    | 33% | 🤫 **Sneak up quietly** | Snowballs do 25% more. Only elf rallies can start blizzards. |
 
-   - The post updates its counts live.
+   - The post updates its counts live, at most every 3 seconds so a busy vote doesn't fall behind.
    - Each member gets one vote, worth **+25**. The confirmation is private ("🗳️ You voted …! (+25)"), so a busy vote doesn't flood the channel.
    - **When it closes:** the most votes wins, and a tie is decided at random. The post changes to "🗳️ **The elves have decided!**", the result and his in-character reaction go to small updates.
 3. **A staff elf posts the prize:** the icon contest at 66%, the poem contest at 33%.
@@ -297,7 +297,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 | 1 | 330,000 (66%), which triggers the 66% beat | 500,000 |
 | 2 | 165,000 (33%), which triggers the 33% beat | 330,000 |
 | 3 | 5,000 (1%), which triggers cornered | 165,000 |
-| Finale | 0, which is the defeat | — |
+| Finale | 5,000 at first, falling to 0 over 8 minutes; 0 is the defeat | — |
 
 - Progress is never lost: a recovered prize stays recovered.
 - **Quiet server:** while live, if nobody has thrown for **20 minutes**, he heals 0.5% every **10 minutes** (twice that under 🔔 wake). The first heal of each quiet spell posts an idle taunt. Any throw stops it.
@@ -311,8 +311,8 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
   - No new heists. One already running finishes, and its theft still happens if it fails.
 - **`/grinchstaff finale`** (only while cornered):
   - Posts his finale line and "⚔️ **THE LAST STAND!** … EVERY ELF, THROW EVERYTHING YOU'VE GOT in #event!" to small updates and the event channel.
-  - The floor is gone.
-  - Pacing targets **0 health 10 minutes later**, unsmoothed and capped at ×5.
+  - The floor falls steadily from 1% to 0 over the first 8 minutes, so a rush can't end it before people arrive. After that the next hits can finish him.
+  - Pacing targets **0 health 10 minutes later**, unsmoothed and capped at ×5, counting only throws since the finale began.
   - No heists or riddles in the finale.
 - **The Final Blow** goes to whoever's snowball takes him to 0. The winning throw posts in both channels. Right after it, both get the defeat line and "🎄 **CHRISTMAS IS SAVED!** @user landed the **Final Blow**!", and everything stolen is put back.
 - `/grinchstaff defeat` forces it at any point, with no Final Blow.
@@ -404,7 +404,7 @@ It's hidden from members by default (Manage Messages), and also checks for the s
 | `start` | `rehearsal` (yes/no) | Posts his opening line (event channel) and the board (board channel), renames the board channel, and schedules the first heist. With rehearsal, only staff can play. You can't start for real while a rehearsal is running: `reset` it first. |
 | `check` | | Read-only: checks Bilby's permissions in every hunt channel and for the participant role, and lists anything missing. |
 | `status` | | Status, act, health, pacing, waypoints, modifiers, the next heist, the theft count, the stun or vote timer, and stats. |
-| `pause` / `resume` | | Pause stops throws, new heists, healing and the tick. End times keep counting in real time, so a vote, stun or heist that ran out during the pause is resolved on the first tick after resuming. Resuming resets the quiet-server timer and reschedules an overdue heist. |
+| `pause` / `resume` | | Pause stops throws, votes, heists, healing and the tick. Resuming pushes every running end time (vote, stun, heist, blizzard, finale) back by the length of the pause, and resets the quiet-server timer. Milestone times don't move. |
 | `continue` | | Ends a stun: straight away if the vote is closed, otherwise as soon as it closes. |
 | `say` | `message`, `channel` (default: event channel), `reply_to` (message link), `image` | Bilby posts the message exactly as written. User mentions ping. Replies with a link to the post. |
 | `react` | `message_link`, `emoji` | Bilby reacts. |
@@ -525,7 +525,7 @@ They're fixed IDs handled by one global InteractionCreate event, so old messages
 
 ### 8.5 Testing
 
-A fake-client run of the whole fight passes **71 checks**:
+A fake-client run of the whole fight passes **85 checks**:
 - **Getting started:** nobody plays before the start; the board posts in the board channel; the board channel's name and topic update and are restored on reset; throws are public and show his health; cooldowns; My stats.
 - **Throws and blizzards:** points equal the raw roll; a blizzard at 8 throwers.
 - **Cheer:** one mug a day, none to yourself, and a guaranteed crit.

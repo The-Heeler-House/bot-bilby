@@ -72,6 +72,10 @@ const MIN = 60 * 1000;
 const BOARD_HIT_GAP_MS = 4000;
 /** Event channel notices wait this long, so they land after the throw that caused them. */
 const EVENT_NOTICE_DELAY_MS = 2000;
+/** Posts with live counts (votes, riddles) are edited at most this often. */
+const LIVE_EDIT_GAP_MS = 3000;
+/** The last stand can't end before this share of its planned length. */
+const FINALE_MIN_SHARE = 0.8;
 const STOLEN_TOPIC = "This topic has been stolen by the Grinch. 🎁";
 
 const VOTE_OPTIONS: Record<GrinchBeat, { id: string; label: string; emoji: string; effect: string }[]> = {
@@ -186,6 +190,8 @@ export default class GrinchHuntService {
 
     private save(now = false) {
         if (!this.ev) return;
+        // Never push a waiting save back: steady play would postpone it forever.
+        if (!now && this.saveTimer) return;
         if (this.saveTimer) clearTimeout(this.saveTimer);
         const write = () => {
             this.saveTimer = null;
@@ -211,6 +217,24 @@ export default class GrinchHuntService {
         return this.channel(channelId)
             .then(c => c.send({ allowedMentions: NO_PINGS, ...options }))
             .catch(error => { logger.error(`Grinch Hunt: couldn't post in ${channelId}.\n`, error); return null; });
+    }
+
+    private liveEdits = new Map<string, { timer: NodeJS.Timeout | null; last: number }>();
+
+    /** Edits a post that has live counts, sharing one edit between changes that land close together. */
+    private editLive(channelId: string, messageId: string, build: () => Payload, now = false) {
+        const state = this.liveEdits.get(messageId) ?? { timer: null, last: 0 };
+        this.liveEdits.set(messageId, state);
+        if (state.timer) {
+            if (!now) return;
+            clearTimeout(state.timer);
+        }
+        const wait = now || !state.last ? 0 : Math.max(0, state.last + LIVE_EDIT_GAP_MS - performance.now());
+        state.timer = setTimeout(() => {
+            state.timer = null;
+            state.last = performance.now();
+            this.channel(channelId).then(c => c.messages.edit(messageId, build())).catch(() => null);
+        }, wait);
     }
 
     /** Big moments go to the small-updates channel. The event channel keeps the play-by-play, plus short notices (noticeInEvent). */
@@ -244,7 +268,12 @@ export default class GrinchHuntService {
 
     private floorHp() {
         const ev = this.ev;
-        if (ev.status === "finale" || ev.status === "defeated") return 0;
+        if (ev.status === "defeated") return 0;
+        if (ev.status === "finale") {
+            // His last 1% can only fall so fast, so the last stand never ends before people arrive.
+            const share = (Date.now() - new Date(ev.finaleAt).getTime()) / (TUNING.finaleMin * FINALE_MIN_SHARE * MIN);
+            return Math.max(0, Math.round(ev.waypoints[2].hpFraction * ev.maxHp * (1 - share)));
+        }
         return Math.round(ev.waypoints[ev.act - 1].hpFraction * ev.maxHp);
     }
 
@@ -344,7 +373,7 @@ export default class GrinchHuntService {
         else ev.modifiers.act3 = winner.id as "wake" | "sneak";
 
         if (vote.messageId) {
-            this.channel(vote.channelId).then(c => c.messages.edit(vote.messageId, this.voteMessage())).catch(() => null);
+            this.editLive(vote.channelId, vote.messageId, () => this.voteMessage(), true);
         }
         const result = `🗳️ The elves chose **${winner.emoji} ${winner.label}**! ${winner.effect}`;
         this.update(`${result}\n**Grinch Bilby:** ${line(`vote:${winner.id}` as "vote:footprints")}`);
@@ -422,8 +451,11 @@ export default class GrinchHuntService {
         const remaining = ev.hp - targetHp;
         if (remaining <= 0) return;
         const required = remaining / Math.max((targetAt - now) / MIN, 1);
-        const windowMin = clamp((now - new Date(ev.startedAt).getTime()) / MIN, 5, 60);
-        const observed = ev.recentDamage.reduce((sum, d) => sum + d.base, 0) / windowMin;
+        // The finale only counts its own throws: nobody could throw while he was cornered.
+        const finale = ev.status === "finale";
+        const since = new Date(finale ? ev.finaleAt : ev.startedAt).getTime();
+        const windowMin = clamp((now - since) / MIN, finale ? 0.5 : 5, 60);
+        const observed = ev.recentDamage.filter(d => new Date(d.at).getTime() >= since).reduce((sum, d) => sum + d.base, 0) / windowMin;
         if (observed <= 0) return;
         const raw = required / observed;
         const cap = ev.status === "finale" || now > targetAt ? TUNING.pacingLate : TUNING.pacingMax;
@@ -435,8 +467,11 @@ export default class GrinchHuntService {
 
     private async tick() {
         const ev = this.ev;
-        if (!ev || !RUNNING.includes(ev.status) || ev.status === "paused") return;
+        if (!ev) return;
         const now = Date.now();
+        // Nothing runs while paused or just after the defeat, but the board still has to show it.
+        if (ev.status === "paused" || (ev.status === "defeated" && now - new Date(ev.defeatedAt).getTime() < 60 * MIN)) return await this.refreshBoard(now);
+        if (!RUNNING.includes(ev.status)) return;
 
         ev.recentDamage = ev.recentDamage.filter(d => now - new Date(d.at).getTime() < 60 * MIN);
         ev.recentThrowers = ev.recentThrowers.filter(t => now - new Date(t.at).getTime() < TUNING.blizzardWindowMin * MIN);
@@ -460,7 +495,7 @@ export default class GrinchHuntService {
         }
 
         if (ev.heist && now >= new Date(ev.heist.endsAt).getTime()) this.resolveHeist(ev.heist.rescuers.length >= ev.heist.needed);
-        else if (!ev.heist && ev.status === "live" && ev.nextHeistAt && now >= new Date(ev.nextHeistAt).getTime()) await this.startHeist();
+        else if (!ev.heist && !this.heistPosting && ev.status === "live" && ev.nextHeistAt && now >= new Date(ev.nextHeistAt).getTime()) await this.startHeist();
 
         if (ev.status === "live" && ev.act === 2 && ev.modifiers.act2 === "footprints"
             && ev.autoRiddlesPosted < TUNING.autoRiddles && ev.nextRiddleAt && now >= new Date(ev.nextRiddleAt).getTime()) {
@@ -501,7 +536,7 @@ export default class GrinchHuntService {
         const now = Date.now();
         const bar = meter(ev.hp / ev.maxHp, 20);
 
-        const prizes = ev.waypoints.map((wp, i) => wp.reachedAt || (i === 2 && ev.status === "defeated")
+        const prizes = ev.waypoints.map((wp, i) => (i === 2 ? ev.status === "defeated" : wp.reachedAt)
             ? `✅ ~~${PRIZES[i]}~~ recovered!` : `🎁 ${PRIZES[i]} · at ${i === 2 ? "0" : Math.round(wp.hpFraction * 100)}%`).join("\n");
 
         const distinct = new Set(ev.recentThrowers.map(t => t.userId)).size;
@@ -567,27 +602,46 @@ export default class GrinchHuntService {
         this.refreshBoardChannelName(now);
         const buried = this.boardSharesEventChannel && ev.messagesSinceBoard >= TUNING.boardRepostAfterMsgs
             && (!ev.boardPostedAt || now - new Date(ev.boardPostedAt).getTime() >= TUNING.boardRepostMinGapMin * MIN);
-        if (buried) { await this.repostBoard(); return; }
-        if (!this.boardDirty || now - this.lastBoardEdit < TUNING.boardEditGapSec * 1000 || !ev.boardMessageId) return;
+        if (buried || (!ev.boardMessageId && this.isRunning())) { await this.repostBoard(); return; }
+        if (!this.boardDirty || this.boardBusy || now - this.lastBoardEdit < TUNING.boardEditGapSec * 1000 || !ev.boardMessageId) return;
         this.boardDirty = false;
+        this.boardBusy = true;
         this.lastBoardEdit = now;
-        const channel = await this.boardChannel();
+        const id = ev.boardMessageId;
         const board = this.buildBoard(await this.topPlayers());
-        await channel.messages.edit(ev.boardMessageId, board).catch(() => this.repostBoard());
+        // Not awaited: a slow Discord must never hold up the queue, and everyone's throws with it.
+        this.boardChannel().then(c => c.messages.edit(id, board)).catch(error => {
+            this.boardDirty = true;
+            if (error?.code === 10008 && this.ev?.boardMessageId === id) this.ev.boardMessageId = undefined; // deleted: the next tick posts a new one
+            else logger.warning("Grinch Hunt: couldn't edit the board.\n", error?.message);
+        }).finally(() => { this.boardBusy = false; });
     }
 
+    /** A board post or edit is on its way to Discord. */
+    private boardBusy = false;
+    private boardPost: Promise<void> = Promise.resolve();
+
+    /** Posts a fresh board without holding up the queue. If it fails, the next tick tries again. */
     private async repostBoard() {
+        if (this.boardBusy) return;
+        this.boardBusy = true;
         const ev = this.ev;
-        const channel = await this.boardChannel();
         const old = ev.boardMessageId;
-        const msg = await channel.send({ ...this.buildBoard(await this.topPlayers()), allowedMentions: NO_PINGS });
-        ev.boardMessageId = msg.id;
-        ev.boardPostedAt = new Date();
-        ev.messagesSinceBoard = 0;
+        const board = this.buildBoard(await this.topPlayers());
         this.boardDirty = false;
-        this.lastBoardEdit = Date.now();
-        if (old) channel.messages.delete(old).catch(() => null);
-        this.save(true);
+        this.boardPost = this.boardChannel().then(async channel => {
+            const msg = await channel.send({ ...board, allowedMentions: NO_PINGS });
+            if (this.ev !== ev) { channel.messages.delete(msg.id).catch(() => null); return; } // reset in the meantime
+            ev.boardMessageId = msg.id;
+            ev.boardPostedAt = new Date();
+            ev.messagesSinceBoard = 0;
+            this.lastBoardEdit = Date.now();
+            if (old) channel.messages.delete(old).catch(() => null);
+            this.save(true);
+        }).catch(error => {
+            this.boardDirty = true;
+            logger.error("Grinch Hunt: couldn't post the board.\n", error);
+        }).finally(() => { this.boardBusy = false; });
     }
 
     /**
@@ -770,6 +824,7 @@ export default class GrinchHuntService {
     /** Starts a blizzard if enough different people just threw. */
     private maybeBlizzard(): boolean {
         const ev = this.ev;
+        if (ev.status !== "live" && ev.status !== "finale") return false; // this throw may just have stunned him
         if (this.blizzardActive() || (ev.act === 3 && ev.modifiers.act3 === "sneak")) return false;
         if (ev.blizzard.lastAt && Date.now() - new Date(ev.blizzard.lastAt).getTime() < TUNING.blizzardGapMin * MIN) return false;
         if (new Set(ev.recentThrowers.map(t => t.userId)).size < this.blizzardThreshold()) return false;
@@ -810,8 +865,10 @@ export default class GrinchHuntService {
         this.ev.nextHeistAt = new Date(Date.now() + rand(lo, hi) * MIN);
     }
 
-    /** Starts a heist in a busy allowed channel (or the given one). Returns the channel used. */
-    public async startHeist(forcedChannelId?: string, forceBig?: boolean): Promise<string | null> {
+    private heistPosting = false;
+
+    /** Starts a heist in a busy allowed channel (or the given one). `posted` settles once Discord answers: never await it inside the queue. */
+    private async startHeist(forcedChannelId?: string, forceBig?: boolean): Promise<{ channelId: string; posted: Promise<boolean> } | null> {
         const ev = this.ev;
         let channel: TextChannel | null = null;
         if (forcedChannelId) {
@@ -835,20 +892,24 @@ export default class GrinchHuntService {
         const [lo, hi] = big ? TUNING.bigHeistWindowMin : TUNING.heistWindowMin;
         const endsAt = new Date(Date.now() + (lo + Math.random() * (hi - lo)) * MIN);
         const intro = line("heistStart", { channel: `<#${channel.id}>` });
-        const msg = await channel.send({
+        this.heistPosting = true;
+        const posted = channel.send({
             content: this.heistText(intro, 0, needed, endsAt, big),
             components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
                 new ButtonBuilder().setCustomId("grinch:heist").setLabel("Stop him!").setEmoji("🛑").setStyle(ButtonStyle.Danger),
             )],
             allowedMentions: NO_PINGS,
-        }).catch(error => { logger.error("Grinch Hunt: couldn't post heist.\n", error); return null; });
-        if (!msg) { ev.nextHeistAt = new Date(Date.now() + 5 * MIN); return null; }
-
-        ev.heist = { channelId: channel.id, messageId: msg.id, needed, rescuers: [], endsAt, big };
-        ev["heistIntro"] = intro;
-        ev.nextHeistAt = undefined;
-        this.save(true);
-        return channel.id;
+        }).catch(error => { logger.error("Grinch Hunt: couldn't post heist.\n", error); return null; }).then(msg => this.run(async () => {
+            this.heistPosting = false;
+            if (!msg) { ev.nextHeistAt = new Date(Date.now() + 5 * MIN); return false; }
+            if (this.ev !== ev || ev.status === "defeated") { channel.messages.delete(msg.id).catch(() => null); return false; }
+            ev.heist = { channelId: channel.id, messageId: msg.id, needed, rescuers: [], endsAt, big };
+            ev["heistIntro"] = intro;
+            ev.nextHeistAt = undefined;
+            this.save(true);
+            return true;
+        }));
+        return { channelId: channel.id, posted };
     }
 
     private heistText(intro: string, have: number, needed: number, endsAt: Date, big?: boolean) {
@@ -863,6 +924,7 @@ export default class GrinchHuntService {
             const heist = ev?.heist;
             if (!heist || heist.messageId !== messageId) return { content: "Too late, this heist is over!", ephemeral: true };
             if (!this.canPlay(userId, member)) return { content: "The hunt hasn't opened to everyone yet!", ephemeral: true };
+            if (ev.status === "paused") return { content: "⏸️ The elves have paused the hunt for a moment.", ephemeral: true };
             if (heist.rescuers.includes(userId)) return { content: "You've already grabbed his tail! Get more elves!", ephemeral: true };
             heist.rescuers.push(userId);
             await this.markParticipant(userId, member?.displayName ?? userId);
@@ -889,7 +951,8 @@ export default class GrinchHuntService {
             ev.stats.heistsFoiled++;
             const hit = TUNING.heistHit * ev.maxHp * (ev.act === 2 && ev.modifiers.act2 === "trap" ? 2 : 1) * (heist.big ? TUNING.bigHeistMult : 1);
             const reward = heist.big ? 300 : 150;
-            const dealt = ev.status === "live" || ev.status === "finale" ? this.damage(Math.round(hit)) : 0;
+            // Not in the finale: only a snowball may land the Final Blow.
+            const dealt = ev.status === "live" ? this.damage(Math.round(hit)) : 0;
             for (const id of heist.rescuers) {
                 this.players.updateOne({ userId: id }, {
                     $inc: { points: reward, heistsFoiled: 1 },
@@ -898,14 +961,17 @@ export default class GrinchHuntService {
             }
             this.restoreOldest();
             const who = heist.rescuers.length > 12 ? `${heist.rescuers.length} elves` : heist.rescuers.map(id => `<@${id}>`).join(" ");
-            text = `✅ **${heist.big ? "BIG HEIST" : "HEIST"} FOILED!** ${who} stopped him! (+${reward} each, −${dealt} grump)\n🦹 **Grinch Bilby:** ${line("heistFoiled", { n: heist.rescuers.length })}`;
+            text = `✅ **${heist.big ? "BIG HEIST" : "HEIST"} FOILED!** ${who} stopped him! (+${reward} each${dealt ? `, −${dealt} grump` : ""})\n🦹 **Grinch Bilby:** ${line("heistFoiled", { n: heist.rescuers.length })}`;
         } else {
             ev.stats.heistsFailed++;
             const healed = ev.status === "live" ? this.heal(TUNING.heistHeal * (heist.big ? 2 : 1)) : 0;
             text = `❌ **He got away with it!** Only ${heist.rescuers.length} of ${heist.needed} elves made it. (+${healed} grump)\n🦹 **Grinch Bilby:** ${line("heistFailed", { channel: `<#${heist.channelId}>` })}`;
             if (TUNING.cosmeticTheft) this.steal(heist.channelId);
         }
-        this.channel(heist.channelId).then(c => c.messages.edit(heist.messageId, { content: text, components: [], allowedMentions: NO_PINGS })).catch(() => null);
+        const finish = () => this.channel(heist.channelId).then(c => c.messages.edit(heist.messageId, { content: text, components: [], allowedMentions: NO_PINGS })).catch(() => null);
+        finish();
+        // Once more, in case an earlier press's counter update lands after this.
+        setTimeout(finish, 2500);
         this.dirty();
         this.save(true);
         return text;
@@ -962,13 +1028,14 @@ export default class GrinchHuntService {
             const vote = this.ev?.vote;
             if (!vote || vote.closed || !vote.options.includes(option)) return { content: "This vote has closed!", ephemeral: true };
             if (!this.canPlay(userId, member)) return { content: "The hunt hasn't opened to everyone yet!", ephemeral: true };
+            if (this.ev.status === "paused") return { content: "⏸️ The elves have paused the hunt for a moment.", ephemeral: true };
             if (vote.ballots[userId]) return { content: "You've already voted, elf!", ephemeral: true };
             vote.ballots[userId] = option;
             await this.players.updateOne({ userId }, {
                 $set: { participated: true }, $inc: { points: 25 }, $push: { votes: `${vote.beat}:${option}` },
                 $setOnInsert: { name: userId, throws: 0, crits: 0, heistsFoiled: 0, riddlesSolved: 0, cocoa: false, cheered: [], riddleRetryAt: {} },
             }, { upsert: true });
-            if (vote.messageId) this.channel(vote.channelId).then(c => c.messages.edit(vote.messageId, this.voteMessage())).catch(() => null);
+            if (vote.messageId) this.editLive(vote.channelId, vote.messageId, () => this.voteMessage());
             this.save();
             const o = VOTE_OPTIONS[vote.beat].find(x => x.id === option);
             // Private, so a busy vote doesn't flood the updates channel; the vote post shows live counts.
@@ -1049,7 +1116,7 @@ export default class GrinchHuntService {
                 $set: { name, participated: true }, $inc: { points, riddlesSolved: 1 },
                 $setOnInsert: { throws: 0, crits: 0, heistsFoiled: 0, cocoa: false, cheered: [], votes: [], riddleRetryAt: {} },
             }, { upsert: true });
-            this.channel(riddle.channelId).then(c => c.messages.edit(riddle.messageId, this.riddleMessage(n, riddle.question, riddle.solvers.length))).catch(() => null);
+            this.editLive(riddle.channelId, riddle.messageId, () => this.riddleMessage(n, riddle.question, riddle.solvers.length));
             this.save();
             // Later solves are private: there could be hundreds.
             return early
@@ -1111,15 +1178,28 @@ export default class GrinchHuntService {
         ].join("\n");
     }
 
+    /** Looks members up 100 at a time, retrying failures. Anyone in `unchecked` couldn't be looked up, which isn't the same as having left. */
+    private async fetchMembers(ids: string[]) {
+        const guild = await this.client.guilds.fetch(THH_SERVER_ID);
+        const members = new Map<string, GuildMember>();
+        const unchecked: string[] = [];
+        for (let i = 0; i < ids.length; i += 100) {
+            const chunk = ids.slice(i, i + 100);
+            let found: { forEach(fn: (m: GuildMember, id: string) => void): void } | null = null;
+            for (let attempt = 0; attempt < 3 && !found; attempt++) {
+                found = await guild.members.fetch({ user: chunk, time: 20_000 })
+                    .catch(error => { logger.warning("Grinch Hunt: member lookup failed.\n", error?.message); return null; });
+            }
+            if (found) found.forEach((m, id) => members.set(id, m));
+            else unchecked.push(...chunk);
+        }
+        return { members, unchecked };
+    }
+
     public async results(): Promise<{ staff: string; public: string }> {
         const ev = this.ev;
         const all = await this.players.find({}).toArray();
-        const guild = await this.client.guilds.fetch(THH_SERVER_ID);
-        const members = new Map<string, GuildMember>();
-        for (let i = 0; i < all.length; i += 100) {
-            const chunk = await guild.members.fetch({ user: all.slice(i, i + 100).map(p => p.userId) }).catch(() => null);
-            chunk?.forEach((m, id) => members.set(id, m));
-        }
+        const { members, unchecked } = await this.fetchMembers(all.map(p => p.userId));
         const eligible = all.filter(p => {
             const m = members.get(p.userId);
             return m && !m.user.bot && m.joinedAt && m.joinedAt < GRINCH.takeoverAt;
@@ -1138,11 +1218,12 @@ export default class GrinchHuntService {
         ].filter(Boolean).join("\n");
 
         const staffText = [
+            unchecked.length ? `⚠️ **Discord didn't answer for ${unchecked.length} of ${all.length} players, so these winners may be wrong. Run this again before giving awards.**` : null,
             "**Award winners** (only members who joined before the takeover count). Give the roles by hand:",
             `Top 10: ${top10.map(p => `${p.name} \`${p.userId}\``).join(", ") || "none"}`,
             `Final Blow: ${ev?.finalBlowBy ? `\`${ev.finalBlowBy}\`` : "none yet"}`,
             `Heist Hero: ${hero ? `${hero.name} \`${hero.userId}\`` : "none"}`,
-        ].join("\n");
+        ].filter(Boolean).join("\n");
         return { staff: staffText, public: publicText };
     }
 
@@ -1163,24 +1244,39 @@ export default class GrinchHuntService {
 
     /** Gives the participant role to every participant still in the server. Skips bots. */
     public async giveParticipantRole(onProgress?: (done: number, total: number) => void) {
+        if (this.roleProgress) throw new Error(`Already giving out the role: ${this.roleProgress}. Check again in a bit.`);
+        this.roleProgress = "just started";
+        try {
+            return await this.handOutRole(onProgress);
+        } finally {
+            this.roleProgress = null;
+        }
+    }
+
+    private roleProgress: string | null = null;
+
+    private async handOutRole(onProgress?: (done: number, total: number) => void) {
         const roleId = GRINCH.participantRoleId;
         if (!roleId) throw new Error("No grinch.participantRoleId in the config.");
         const list = await this.participants();
-        const guild = await this.client.guilds.fetch(THH_SERVER_ID);
-        const result = { total: list.length, given: 0, already: 0, left: 0, failed: [] as string[] };
+        const result = { total: list.length, given: 0, already: 0, left: 0, unchecked: 0, failed: [] as string[] };
         for (let i = 0; i < list.length; i += 100) {
             const chunk = list.slice(i, i + 100);
-            const members = await guild.members.fetch({ user: chunk.map(p => p.userId) }).catch(() => null);
+            const { members, unchecked } = await this.fetchMembers(chunk.map(p => p.userId));
+            result.unchecked += unchecked.length;
             for (const p of chunk) {
-                const m = members?.get(p.userId);
+                if (unchecked.includes(p.userId)) continue;
+                const m = members.get(p.userId);
                 if (!m || m.user.bot) { result.left++; continue; }
                 if (m.roles.cache.has(roleId)) { result.already++; continue; }
                 await m.roles.add(roleId, "Grinch Hunt participant")
                     .then(() => { result.given++; })
                     .catch(() => { result.failed.push(p.userId); });
             }
+            this.roleProgress = `${Math.min(i + 100, list.length)} of ${list.length} checked`;
             onProgress?.(Math.min(i + 100, list.length), list.length);
         }
+        logger.command("Grinch Hunt: participant role hand-out finished.", JSON.stringify(result));
         return result;
     }
 
@@ -1265,6 +1361,9 @@ export default class GrinchHuntService {
             return test
                 ? "🧪 Rehearsal started. Only staff can play. `/grinchstaff reset` wipes it when you're done."
                 : "🎄 The Grinch Hunt is live for everyone!";
+        }).then(async result => {
+            await Promise.race([this.boardPost, new Promise(r => setTimeout(r, 5000))]);
+            return this.isRunning() && !this.ev.boardMessageId ? `${result}\n⚠️ The board hasn't posted yet. Bilby keeps trying.` : result;
         });
     }
 
@@ -1274,6 +1373,7 @@ export default class GrinchHuntService {
             if (!ev || !RUNNING.includes(ev.status) || ev.status === "paused") return "Nothing to pause.";
             ev.pausedFrom = ev.status;
             ev.status = "paused";
+            ev.pausedAt = new Date();
             this.dirty(); this.save(true);
             return "⏸️ Paused. Throws, heists, healing and timers are frozen.";
         });
@@ -1286,10 +1386,36 @@ export default class GrinchHuntService {
             ev.status = ev.pausedFrom ?? "live";
             ev.pausedFrom = undefined;
             ev.lastThrowAt = new Date();
+            this.unfreezeTimers();
             if (ev.nextHeistAt && new Date(ev.nextHeistAt).getTime() < Date.now()) this.scheduleHeist();
             this.dirty(); this.save(true);
             return "▶️ Resumed.";
         });
+    }
+
+    /** Pushes everything that was still running when the hunt was paused back by the length of the pause. */
+    private unfreezeTimers() {
+        const ev = this.ev;
+        if (!ev.pausedAt) return;
+        const from = new Date(ev.pausedAt).getTime();
+        const length = Date.now() - from;
+        ev.pausedAt = undefined;
+        const later = (d: Date | undefined) => d && new Date(d).getTime() > from ? new Date(new Date(d).getTime() + length) : d;
+        ev.nextHeistAt = later(ev.nextHeistAt);
+        ev.nextRiddleAt = later(ev.nextRiddleAt);
+        ev.blizzard.endsAt = later(ev.blizzard.endsAt);
+        if (ev.stun) ev.stun.until = later(ev.stun.until);
+        if (ev.status === "finale") ev.finaleAt = new Date(new Date(ev.finaleAt).getTime() + length);
+        if (ev.vote && !ev.vote.closed) {
+            ev.vote.endsAt = later(ev.vote.endsAt);
+            if (ev.vote.messageId) this.editLive(ev.vote.channelId, ev.vote.messageId, () => this.voteMessage(), true);
+        }
+        if (ev.heist) {
+            const heist = ev.heist;
+            heist.endsAt = later(heist.endsAt);
+            const content = this.heistText(ev["heistIntro"] ?? "", heist.rescuers.length, heist.needed, heist.endsAt, heist.big);
+            this.channel(heist.channelId).then(c => c.messages.edit(heist.messageId, { content, allowedMentions: NO_PINGS })).catch(() => null);
+        }
     }
 
     public continueStun(): Promise<string> {
@@ -1320,8 +1446,9 @@ export default class GrinchHuntService {
             const ev = this.ev;
             if (!ev || !RUNNING.includes(ev.status)) return "The hunt isn't running.";
             const target = action === "set" ? amount : action === "damage" ? ev.hp - amount : ev.hp + amount;
-            ev.hp = Math.round(clamp(target, this.floorHp(), this.ceilingHp()));
-            if (ev.hp <= this.floorHp()) this.reachedFloor();
+            const floor = ev.status === "finale" ? 0 : this.floorHp(); // by hand, staff may end the last stand early
+            ev.hp = Math.round(clamp(target, floor, this.ceilingHp()));
+            if (ev.hp <= floor) this.reachedFloor();
             this.dirty(); this.save(true);
             return `Health is now ${ev.hp}/${ev.maxHp} (status: ${ev.status}).`;
         });
@@ -1331,9 +1458,11 @@ export default class GrinchHuntService {
         return this.run(async () => {
             const ev = this.ev;
             if (ev?.status !== "live") return "Heists only happen while the hunt is live.";
-            if (ev.heist) return "There's already a heist going.";
-            const used = await this.startHeist(channelId, big ?? undefined);
-            return used ? `🦹 Heist started in <#${used}>.` : "No allowed channel has had a message in the last 10 minutes. Try picking one.";
+            if (ev.heist || this.heistPosting) return "There's already a heist going.";
+            return await this.startHeist(channelId, big ?? undefined) ?? "No allowed channel has had a message in the last 10 minutes. Try picking one.";
+        }).then(async r => {
+            if (typeof r === "string") return r;
+            return await r.posted ? `🦹 Heist started in <#${r.channelId}>.` : `Couldn't post the heist in <#${r.channelId}>.`;
         });
     }
 
