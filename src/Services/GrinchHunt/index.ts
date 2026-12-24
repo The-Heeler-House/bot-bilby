@@ -205,12 +205,13 @@ export default class GrinchHuntService {
             .catch(error => { logger.error(`Grinch Hunt: couldn't post in ${channelId}.\n`, error); return null; });
     }
 
-    /** A big moment: the event channel and the small-updates channel. */
+    /** Big moments go to the small-updates channel only. The event channel keeps the play-by-play. */
+    private update(content: string) {
+        return this.post(GRINCH.updatesChannelId || GRINCH.eventChannelId, content);
+    }
+
     private announce(content: string) {
-        this.post(GRINCH.eventChannelId, `**Grinch Bilby:** ${content}`);
-        if (GRINCH.updatesChannelId && GRINCH.updatesChannelId !== GRINCH.eventChannelId) {
-            this.post(GRINCH.updatesChannelId, `**Grinch Bilby:** ${content}`);
-        }
+        return this.update(`**Grinch Bilby:** ${content}`);
     }
 
     private say(content: string, channelId = GRINCH.eventChannelId) {
@@ -283,7 +284,7 @@ export default class GrinchHuntService {
         ev.status = "stunned";
         ev.stun = { beat, until: new Date(Date.now() + TUNING.stunMaxMin * MIN) };
         this.endBlizzard();
-        this.announce(line(beat === "66" ? "stun66" : "stun33"));
+        this.announce(`${line(beat === "66" ? "stun66" : "stun33")}\n🗳️ He's stunned! Vote on how we chase him in <#${GRINCH.eventChannelId}>.`);
         this.openVote(beat);
         this.save(true);
     }
@@ -329,9 +330,7 @@ export default class GrinchHuntService {
             this.channel(vote.channelId).then(c => c.messages.edit(vote.messageId, this.voteMessage())).catch(() => null);
         }
         const result = `🗳️ The elves chose **${winner.emoji} ${winner.label}**! ${winner.effect}`;
-        this.post(GRINCH.eventChannelId, result);
-        if (GRINCH.updatesChannelId !== GRINCH.eventChannelId) this.post(GRINCH.updatesChannelId, result);
-        this.say(line(`vote:${winner.id}` as "vote:footprints"));
+        this.update(`${result}\n**Grinch Bilby:** ${line(`vote:${winner.id}` as "vote:footprints")}`);
         this.save(true);
     }
 
@@ -346,9 +345,9 @@ export default class GrinchHuntService {
         ev.idleAnnounced = false;
         if (!ev.nextHeistAt || new Date(ev.nextHeistAt).getTime() < Date.now()) this.scheduleHeist();
         if (ev.act === 2 && ev.modifiers.act2 === "footprints") ev.nextRiddleAt = new Date(Date.now() + 5 * MIN);
-        this.post(GRINCH.eventChannelId, ev.act === 2
-            ? "❄️ **The chase is back on!** He's heading for the hills. Snowballs at the ready, elves!"
-            : "❄️ **Up on the rooftops!** He's desperate now. He'll be raiding even more often. Don't let him get away!");
+        this.update(ev.act === 2
+            ? `❄️ **The chase is back on!** He's heading for the hills. Snowballs at the ready in <#${GRINCH.eventChannelId}>, elves!`
+            : `❄️ **Up on the rooftops!** He's desperate now. He'll be raiding even more often. Back to <#${GRINCH.eventChannelId}>, don't let him get away!`);
         this.dirty();
         this.save(true);
     }
@@ -374,8 +373,7 @@ export default class GrinchHuntService {
         ev.stun = undefined;
         this.endBlizzard();
         if (ev.heist) this.resolveHeist(false, true);
-        this.announce(line("defeat"));
-        if (byUserId) this.post(GRINCH.eventChannelId, `🎄 **CHRISTMAS IS SAVED!** <@${byUserId}> landed the **Final Blow**! Thank you, every single elf. 💚`);
+        this.announce(line("defeat") + (byUserId ? `\n🎄 **CHRISTMAS IS SAVED!** <@${byUserId}> landed the **Final Blow**! Thank you, every single elf. 💚` : `\n🎄 **CHRISTMAS IS SAVED!** Thank you, every single elf. 💚`));
         this.restoreAll();
         this.dirty();
         this.save(true);
@@ -1034,7 +1032,7 @@ export default class GrinchHuntService {
             "• **Votes:** when he drops a prize, the elves vote on how to chase him, and that changes the rules.",
             "• If the server goes quiet, he gets comfy and heals. Keep the pressure on!",
             `• The live board is in <#${GRINCH.boardChannelId}>. Its buttons work too, including **My stats**.`,
-            "Points: your damage, +150 per heist stopped, +25 per vote and per cheer sent. The top 10 elves get a special role!",
+            "Points: your damage, +150 per heist stopped, +200 per riddle, +25 per vote and per cheer sent. Everyone who joins in gets the **Christmas 2026** role, and the top elves get something extra!",
         ].join("\n");
     }
 
@@ -1279,8 +1277,7 @@ export default class GrinchHuntService {
             ev.status = "finale";
             ev.finaleAt = new Date();
             ev.lastThrowAt = new Date();
-            this.announce(line("finale"));
-            this.post(GRINCH.eventChannelId, "⚔️ **THE LAST STAND!** He's out of places to run. **EVERY ELF, THROW EVERYTHING YOU'VE GOT!** Whoever lands the final hit gets the **Final Blow**!");
+            this.announce(`${line("finale")}\n⚔️ **THE LAST STAND!** He's out of places to run. **EVERY ELF, THROW EVERYTHING YOU'VE GOT** in <#${GRINCH.eventChannelId}>! Whoever lands the final hit gets the **Final Blow**!`);
             this.dirty(); this.save(true);
             return "⚔️ Finale started.";
         });

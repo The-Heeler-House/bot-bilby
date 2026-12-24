@@ -50,10 +50,10 @@ Bilby finds every channel by its ID, so renaming them is fine. The names here an
 
 | Channel | ID | Used for |
 |---|---|---|
-| Event channel | `1585704455989362889` | Members chat and play here: every public reply (hits, cheer, votes, riddle solves), the votes, riddles, and Grinch Bilby's automatic lines. `/snowball` and `/cheer` only work here. |
+| Event channel | `1585704455989362889` | Members chat and play here: the play-by-play (hits, cheer, votes, riddles, riddle solves, blizzards, quiet taunts, his opening line). `/snowball` and `/cheer` only work here. |
 | Board channel | `1585718190540071033` | Read-only for members. It holds only the live board (3.3). Its **name and topic** show his health too, e.g. `❄️┃grinch-61┃▰▰▰▰▰▰▱▱▱▱`. |
 | Server announcements | `961056736398172200` | Staff's big posts: the takeover (`bilby, announce`) and the day 12 announcement. Bilby posts nothing here automatically. |
-| Small updates | `1582034503017304274` | Bilby mirrors each beat here automatically: the 66% and 33% stuns, vote results, cornered, the finale and the defeat. |
+| Small updates | `1582034503017304274` | The big moments, **only here**: the 66% and 33% prize drops (with a pointer to vote in the event channel), vote results with his reaction, "the chase is back on" and "up on the rooftops", cornered, the finale and last stand, and the defeat with the Final Blow. |
 | Raid channels | `962936076404686859` (off-topic), `1585704455989362889` (event), `961057412465438822`, `1012812013795295233`, `1448942142306258975` | Where heists can appear, and where he steals emoji or topics. |
 
 ### 1.4 Milestone times
@@ -226,7 +226,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 ### 3.7 The 66% and 33% beats
 
 1. He's **stunned**:
-   - His line is posted in the event channel and small updates.
+   - His line is posted in small updates, with a pointer to vote in the event channel.
    - Any blizzard ends.
    - Throws are refused: "He's digging through the snow for what he dropped. Hold fire!"
    - Riddles can't be answered.
@@ -241,7 +241,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 
    - The post updates its counts live.
    - Each member gets one vote, worth **+25**, with a public "🗳️ @user voted …! (+25)".
-   - **When it closes:** the most votes wins, and a tie is decided at random. The post changes to "🗳️ **The elves have decided!**", the result goes to the event channel and small updates, and he reacts in character.
+   - **When it closes:** the most votes wins, and a tie is decided at random. The post changes to "🗳️ **The elves have decided!**", the result and his in-character reaction go to small updates.
 3. **A staff elf posts the prize:** the icon contest at 66%, the poem contest at 33%.
 4. **It carries on** when both of these are true:
    - the vote has closed
@@ -294,15 +294,15 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 ### 3.11 Cornered and finale
 
 - **Cornered:**
-  - The line is posted in the event channel and small updates, and any blizzard ends.
+  - The line is posted in small updates, and any blizzard ends.
   - Throws are refused ("He's cornered on the roof! The elves are getting ready…").
   - No new heists. One already running finishes, and its theft still happens if it fails.
 - **`/grinchstaff finale`** (only while cornered):
-  - Posts his finale line to both channels, then "⚔️ **THE LAST STAND!** … EVERY ELF, THROW EVERYTHING YOU'VE GOT!"
+  - Posts his finale line and "⚔️ **THE LAST STAND!** … EVERY ELF, THROW EVERYTHING YOU'VE GOT in #event!" to small updates.
   - The floor is gone.
   - Pacing targets **0 health 10 minutes later**, unsmoothed and capped at ×5.
   - No heists or riddles in the finale.
-- **The Final Blow** goes to whoever's snowball takes him to 0. Bilby posts "🎄 **CHRISTMAS IS SAVED!** @user landed the **Final Blow**!" and the defeat line and puts back everything stolen.
+- **The Final Blow** goes to whoever's snowball takes him to 0. Bilby posts the defeat line and "🎄 **CHRISTMAS IS SAVED!** @user landed the **Final Blow**!" in small updates and puts back everything stolen.
 - `/grinchstaff defeat` forces it at any point, with no Final Blow.
 
 ---
@@ -547,16 +547,16 @@ One line per trigger is picked at random. `{channel}`, `{user}`, `{target}`, `{e
 | `heistFailed` | "Too slow! It's mine now. I'm going to put it in my cave and NOT decorate it." · "Hah! Snoozers are losers, {channel}." | Failed heist |
 | `topicStolen` | "Nice channel topic. Mine now." | The robbed channel |
 | `cheer` | "{user} gave {target} a mug of hot cocoa. Disgusting. Wholesome. Disgusting." · "{user} handed {target} some hot cocoa. Ugh, the FRIENDSHIP in here." | Quoted under a cheer |
-| `stun66` | "ARGHHH! You knocked it right out of my sack! I DROPPED THE PRIZE WINNER!" | Event and small updates |
-| `stun33` | "NOT AGAIN! Stop hitting the SACK! There goes the POEM CONTEST WINNER!" | Event and small updates |
-| `vote:footprints` | "Footprints? You'll never follow my footprints. I'm extremely light on my feet." | Event, after the vote |
-| `vote:trap` | "A cookie trap? Please. I'm far too clever for a… are those choc chip?" | Event, after the vote |
-| `vote:wake` | "Everyone's AWAKE?! It's the middle of the night!" | Event, after the vote |
-| `vote:sneak` | "Why is it so quiet? I don't like it when it's quiet." | Event, after the vote |
+| `stun66` | "ARGHHH! You knocked it right out of my sack! I DROPPED THE PRIZE WINNER!" | Small updates |
+| `stun33` | "NOT AGAIN! Stop hitting the SACK! There goes the POEM CONTEST WINNER!" | Small updates |
+| `vote:footprints` | "Footprints? You'll never follow my footprints. I'm extremely light on my feet." | Small updates, with the vote result |
+| `vote:trap` | "A cookie trap? Please. I'm far too clever for a… are those choc chip?" | Small updates, with the vote result |
+| `vote:wake` | "Everyone's AWAKE?! It's the middle of the night!" | Small updates, with the vote result |
+| `vote:sneak` | "Why is it so quiet? I don't like it when it's quiet." | Small updates, with the vote result |
 | `riddle` | "Oops, dropped a note in the snow. Definitely not a clue. Don't read it." | Riddle post |
-| `cornered` | "You'll never get me up here! …Why are there so many of you. Why are you all holding snowballs." | Event and small updates |
-| `finale` | "FINE! COME AND GET ME! I'm not scared of a few hundred… oh no." | Event and small updates |
-| `defeat` | "This server is TOO CHEERFUL. I give up! Take your prizes. Take your Christmas. Take your silly little bilby back!" | Event and small updates |
+| `cornered` | "You'll never get me up here! …Why are there so many of you. Why are you all holding snowballs." | Small updates |
+| `finale` | "FINE! COME AND GET ME! I'm not scared of a few hundred… oh no." | Small updates |
+| `defeat` | "This server is TOO CHEERFUL. I give up! Take your prizes. Take your Christmas. Take your silly little bilby back!" | Small updates |
 | `refuseStun` | "He's digging through the snow for what he dropped. Hold fire!" | Private refusal |
 | `refuseCornered` | "He's cornered on the roof! The elves are getting ready…" | Private refusal |
 
@@ -577,4 +577,5 @@ One line per trigger is picked at random. `{channel}`, `{user}`, `{target}`, `{e
 ## 12. Still open
 
 1. Put the code live before the transform.
-2. Bilby needs **Send Messages** in small updates (`1582034503017304274`) and **Manage Channels** in `961057412465438822`. A read-only check on Dec 24 found everything else in place. Run `/grinchstaff check` to confirm.
+2. The review page has previews of every automatic message and drafts of every staff post.
+3. Bilby needs **Send Messages** in small updates (`1582034503017304274`) and **Manage Channels** in `961057412465438822`. A read-only check on Dec 24 found everything else in place. Run `/grinchstaff check` to confirm.
