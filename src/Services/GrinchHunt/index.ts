@@ -42,6 +42,8 @@ export const GRINCH = {
     boardChannelId: config.has("grinch.boardChannelId") ? config.get<string>("grinch.boardChannelId") : config.get<string>("grinch.eventChannelId"),
     heistChannelIds: config.get<string[]>("grinch.heistChannelIds"),
     takeoverAt: new Date(config.get<string>("grinch.takeoverAt")),
+    /** Planned milestone times (66%, 33%, cornered). Staff can move them with /grinchstaff waypoints. */
+    waypoints: (config.has("grinch.waypoints") ? config.get<string[]>("grinch.waypoints") : []).map(t => t ? new Date(t) : undefined),
 };
 
 const DEFAULT_TUNING = {
@@ -110,7 +112,7 @@ function newEvent(): GrinchEvent {
         maxHp: TUNING.maxHp,
         hp: TUNING.maxHp,
         act: 1,
-        waypoints: [{ hpFraction: 0.66 }, { hpFraction: 0.33 }, { hpFraction: 0.01 }],
+        waypoints: [0.66, 0.33, 0.01].map((hpFraction, i) => ({ hpFraction, ...(GRINCH.waypoints[i] ? { at: GRINCH.waypoints[i] } : {}) })),
         pacing: 1,
         messagesSinceBoard: 0,
         recentDamage: [],

@@ -17,14 +17,14 @@ Temporary feature: delete it after the event, along with the card exchange. File
 | Before ~13:25 | Put the Grinch Hunt code live. Bilby restarts in about a minute. | Dev |
 | **Dec 24, ~13:30** (18:30 UTC) | **Transform.** Bilby becomes Grinch Bilby (nickname and avatar), using existing commands (1.2). This is also the cut-off for awards (section 6). | Staff |
 | 13:30 to 14:00 | Staff and Grinch Bilby "yap" in announcements: `bilby, announce …` or `/grinchstaff say channel:#announcements`. | Staff |
-| **14:00** (19:00 UTC) | **Official start.** Set the waypoint times (1.4), then `/grinchstaff start`. Bilby posts the live board in the board channel and his opening line in the event channel. | Staff |
-| Act 1 (100% to 66%) | The chase: snowballs, blizzards, heists, cheer. | Everyone |
-| **66% beat** | He's stunned: *"ARGHHH! You knocked it right out of my sack! I DROPPED THE PRIZE WINNER!"* The chase vote opens. A staff elf posts the **server icon contest winner** (Nitro plus role), then runs `/grinchstaff continue`. If nobody does, it carries on by itself 30 minutes after the stun. | Bot, then staff |
-| Act 2 (66% to 33%) | 👣 Follow the footprints (riddle trail) or 🍪 the cookie trap, whichever won the vote. | Everyone |
-| **33% beat** | He's stunned again: *"NOT AGAIN! Stop hitting the SACK! There goes the POEM CONTEST WINNER!"* A staff elf posts the **poem contest winner**. There's a second vote, then `continue` or the automatic carry-on. | Bot, then staff |
-| Act 3 (33% to 1%) | The rooftops: heists come twice as often. 🔔 Wake the whole house or 🤫 sneak up quietly, whichever won. | Everyone |
-| **Cornered** (1%) | He's stuck at 1% and snowballs are refused. He waits there as long as needed. | Bot |
-| **Finale** (day 12 announcement time) | `/grinchstaff finale` opens a roughly 10 minute last stand. Whoever deals the last hit gets the **Final Blow**, he flees, and everything stolen is put back. Staff then post the **day 12 Christmas Day announcement**. | Staff, then everyone |
+| **14:00** (19:00 UTC) | **Official start.** `/grinchstaff start` (the milestone times are built in, 1.4). Bilby posts the live board in the board channel and his opening line in the event channel. | Staff |
+| Act 1 (100% to 66%), 14:00 to ~22:00 | The chase: snowballs, blizzards, heists, cheer. | Everyone |
+| **66% beat**, ~22:00 Dec 24 | He's stunned: *"ARGHHH! You knocked it right out of my sack! I DROPPED THE PRIZE WINNER!"* The chase vote opens. A staff elf posts the **server icon contest winner** (Nitro plus role), then runs `/grinchstaff continue`. If nobody does, it carries on by itself 30 minutes after the stun. | Bot, then staff |
+| Act 2 (66% to 33%), overnight to ~14:00 Dec 25 | 👣 Follow the footprints (riddle trail) or 🍪 the cookie trap, whichever won the vote. | Everyone |
+| **33% beat**, ~14:00 Dec 25 | He's stunned again: *"NOT AGAIN! Stop hitting the SACK! There goes the POEM CONTEST WINNER!"* A staff elf posts the **poem contest winner**. There's a second vote, then `continue` or the automatic carry-on. | Bot, then staff |
+| Act 3 (33% to 1%), to ~21:45 Dec 25 | The rooftops: heists come twice as often. 🔔 Wake the whole house or 🤫 sneak up quietly, whichever won. | Everyone |
+| **Cornered** (1%), ~21:45 Dec 25 | He's stuck at 1% and snowballs are refused. He waits there as long as needed. | Bot |
+| **Finale**, ~21:50 Dec 25 | `/grinchstaff finale` opens a roughly 10 minute last stand. Whoever deals the last hit gets the **Final Blow**, he flees, and everything stolen is put back. Staff then post the **day 12 Christmas Day announcement**. | Staff, then everyone |
 | After | `/grinchstaff results` lists the winners for staff to give roles by hand, and `results public:true` posts the summary. `bilby, set character Santa Bilby` (freed in time for Christmas) or `Bot Bilby` turns him back. | Staff |
 
 ### 1.2 Takeover with existing commands
@@ -46,6 +46,8 @@ Draft elf follow-up, from a staff member:
 
 ### 1.3 Channels
 
+Bilby finds every channel by its ID, so renaming them is fine. The names here and on the review page are placeholders.
+
 | Channel | ID | Used for |
 |---|---|---|
 | Event channel | `1585704455989362889` | Members chat and play here: every public reply (hits, cheer, votes, riddle solves), the votes, riddles, and Grinch Bilby's automatic lines. `/snowball` and `/cheer` only work here. |
@@ -54,19 +56,19 @@ Draft elf follow-up, from a staff member:
 | Small updates | `1582034503017304274` | Bilby mirrors each beat here automatically: the 66% and 33% stuns, vote results, cornered, the finale and the defeat. |
 | Raid channels | `962936076404686859` (off-topic), `1585704455989362889` (event), `961057412465438822`, `1012812013795295233`, `1448942142306258975` | Where heists can appear, and where he steals emoji or topics. |
 
-### 1.4 Times still to set
+### 1.4 Milestone times
 
-Pacing aims for staff-set times (section 4), set with `/grinchstaff waypoints` and changeable at any point:
+Pacing aims for these times (section 4). They're **built in** through `grinch.waypoints` in the config, so the hunt uses them from `start`. Staff can move any of them at any time with `/grinchstaff waypoints`:
 
 | Waypoint | Moment | Time |
 |---|---|---|
-| `t66` | Icon contest beat | Dec 24, 22:00 EST (planned) |
-| `t33` | Poem contest beat | Dec 25, 14:00 EST (planned) |
-| `t1` | Cornered, shortly before the day 12 announcement | Dec 25, ~21:30 EST, then the finale at 22:00 |
+| `t66` | Icon contest beat | Dec 24, 22:00 EST |
+| `t33` | Poem contest beat | Dec 25, 14:00 EST |
+| `t1` | Cornered | Dec 25, 21:45 EST. Staff run `finale` around 21:50, so the Final Blow lands around 22:00, just before the day 12 announcement. |
 
-Command: `/grinchstaff waypoints t66:22:00 t33:2026-12-25 14:00 t1:2026-12-25 21:30`. Any of them can be moved later, and pacing re-aims within a couple of minutes.
+To move one, for example: `/grinchstaff waypoints t33:2026-12-25 15:00`. Pacing re-aims within a couple of minutes. A busy server can still arrive a little early, and the prize drop happens as soon as he reaches it.
 
-**Sizing:** 500,000 health and a pacing range of ×0.02 to ×2.5 were picked with a 32-hour simulation of the real schedule. With 12, 40, 120 or about 1,500 elves active at peak, every milestone landed within 5 minutes of its time. With only about 30 at peak he falls behind: the 66% beat came 13 minutes late, and the 33% about 3 hours late. If they're never set, pacing stays at ×1, so he falls only as fast as the server hits him.
+**Sizing:** 500,000 health and a pacing range of ×0.02 to ×2.5 were picked with a 32-hour simulation of the real schedule. With 12, 40, 120 or about 1,500 elves active at peak, every milestone landed within 5 minutes of its time. With only about 30 at peak he falls behind: the 66% beat came 13 minutes late, and the 33% about 3 hours late. 
 
 ### 1.5 Christmas cards
 
@@ -495,7 +497,8 @@ They're fixed IDs handled by one global InteractionCreate event, so old messages
     "updatesChannelId": "1582034503017304274",
     "heistChannelIds": ["962936076404686859", "1585704455989362889", "961057412465438822", "1012812013795295233", "1448942142306258975"],
     "takeoverAt": "2026-12-24T18:30:00Z",
-    "participantRoleId": "1583873373203730713"
+    "participantRoleId": "1583873373203730713",
+    "waypoints": ["2026-12-25T03:00:00Z", "2026-12-25T19:00:00Z", "2026-12-26T02:45:00Z"]
 }
 ```
 
@@ -573,6 +576,5 @@ One line per trigger is picked at random. `{channel}`, `{user}`, `{target}`, `{e
 
 ## 12. Still open
 
-1. The three waypoint times (1.4). Set them before or right after `start` at 14:00.
-2. Before the end, give Bilby Manage Roles with his role above Christmas 2026.
-3. Put the code live before the ~13:30 transform.
+1. Put the code live before the transform.
+2. Bilby needs **Send Messages** in small updates (`1582034503017304274`) and **Manage Channels** in `961057412465438822`. A read-only check on Dec 24 found everything else in place. Run `/grinchstaff check` to confirm.
