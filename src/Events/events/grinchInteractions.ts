@@ -25,10 +25,11 @@ export default class GrinchInteractionsEvent extends BotEvent {
             if (kind !== "riddle-answer") return;
             const answer = interaction.fields.getTextInputValue("answer");
             const r = await grinch.answerRiddle(interaction.user.id, name, member, Number(arg), answer);
-            // Riddles sit in small updates: solves go public in the event channel, so they don't flood it.
-            if (r.ephemeral || interaction.channelId === GRINCH.eventChannelId) return void await send(r);
+            // The first solvers show under the riddle in small updates. Later ones could be hundreds,
+            // so they go to the event channel instead.
+            if (r.ephemeral || r.early || interaction.channelId === GRINCH.eventChannelId) return void await send(r);
             await grinch.postToEventChannel(r.content);
-            await send({ content: `👣 You got it! Your ambush is in <#${GRINCH.eventChannelId}>.`, ephemeral: true });
+            await send({ content: `👣 You got it! See <#${GRINCH.eventChannelId}>.`, ephemeral: true });
             return;
         }
 

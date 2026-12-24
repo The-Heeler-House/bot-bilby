@@ -50,10 +50,10 @@ Bilby finds every channel by its ID, so renaming them is fine. The names here an
 
 | Channel | ID | Used for |
 |---|---|---|
-| Event channel | `1585704455989362889` | Members chat and play here: the play-by-play (hits, cheer, riddle solves, blizzards, quiet taunts, his opening line). `/snowball` and `/cheer` only work here. |
+| Event channel | `1585704455989362889` | Members chat and play here: the play-by-play (hits, cheer, riddle solves after the first 10, blizzards, quiet taunts, his opening line). `/snowball` and `/cheer` only work here. |
 | Board channel | `1585718190540071033` | Read-only for members. It holds only the live board (3.3). Its **name and topic** show his health too, e.g. `❄️┃grinch-61┃▰▰▰▰▰▰▱▱▱▱`. |
 | Server announcements | `961056736398172200` | Staff's big posts: the takeover (`bilby, announce`) and the day 12 announcement. Bilby posts nothing here automatically. |
-| Small updates | `1582034503017304274` | The big moments, **only here**: the riddles, the 66% and 33% prize drops, the two votes, vote results with his reaction, "the chase is back on" and "up on the rooftops", cornered, the finale and last stand, and the defeat with the Final Blow. His opening line and the Final Blow throw post here **and** in the event channel. |
+| Small updates | `1582034503017304274` | The big moments, **only here**: the riddles and their first 10 solves, the 66% and 33% prize drops, the two votes, vote results with his reaction, "the chase is back on" and "up on the rooftops", cornered, the finale and last stand, and the defeat with the Final Blow. His opening line and the Final Blow throw post here **and** in the event channel. |
 | Raid channels | `962936076404686859` (off-topic), `1585704455989362889` (event), `961057412465438822`, `1012812013795295233`, `1448942142306258975` | Where heists can appear, and where he steals emoji or topics. |
 
 ### 1.4 Milestone times
@@ -104,7 +104,7 @@ Every number here is a default in `src/Services/GrinchHunt/index.ts` (section 7.
 The channel should feel lively, so these post publicly:
 - snowball hits, including ones thrown from the board button
 - cheer
-- riddle solves (in the event channel, even though the riddles are in small updates)
+- riddle solves (the first 10 in small updates under the riddle, later ones in the event channel)
 - `/grinch leaderboard`
 
 These are private, so they never flood the chat:
@@ -275,7 +275,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
   The button opens a one-line answer box.
 - **Checking:** answers are lowercased, accents and punctuation are removed, a leading a/an/the is dropped, and a trailing "s" is trimmed. "The Snowflakes!" matches `snowflake`.
 - **Wrong:** private "Not quite…", and that person waits 30 seconds before trying that riddle again.
-- **Right:** among the first **10** solvers, each deals 0.5% of 500,000 × pacing and scores **+200**. Later solvers get **+50** and do no damage. The solver gets a private "You got it!", and it's announced publicly in the event channel, without the answer: "👣 **name** followed the footprints on note #n! Ambush! −N grump (+200)".
+- **Right:** among the first **10** solvers, each deals 0.5% of 500,000 × pacing and scores **+200**. Later solvers get **+50** and do no damage. The first 10 solves are announced publicly in small updates. Later ones are announced in the event channel, with a private "You got it!" to the solver, because there could be hundreds. The answer is never shown: "👣 **name** followed the footprints on note #n! Ambush! −N grump (+200)".
 - A riddle belongs to the act it was posted in. It closes when that act ends, and can't be answered while he's stunned or cornered.
 
 ### 3.9 Cheer
@@ -514,7 +514,7 @@ They're fixed IDs handled by one global InteractionCreate event, so old messages
 
 ### 8.5 Testing
 
-A fake-client run of the whole fight passes **64 checks**:
+A fake-client run of the whole fight passes **65 checks**:
 - **Getting started:** nobody plays before the start; the board posts in the board channel; the board channel's name and topic update and are restored on reset; throws are public and show his health; cooldowns; My stats.
 - **Throws and blizzards:** points equal the raw roll; a blizzard at 8 throwers.
 - **Cheer:** one mug a day, none to yourself, and a guaranteed crit.

@@ -975,7 +975,7 @@ export default class GrinchHuntService {
         return null;
     }
 
-    public answerRiddle(userId: string, name: string, member: GuildMember | null, n: number, answer: string): Promise<Reply> {
+    public answerRiddle(userId: string, name: string, member: GuildMember | null, n: number, answer: string): Promise<Reply & { early?: boolean }> {
         return this.run(async () => {
             const refusal = await this.riddleRefusal(userId, member, n);
             if (refusal) return { content: refusal, ephemeral: true };
@@ -999,7 +999,7 @@ export default class GrinchHuntService {
             }, { upsert: true });
             this.channel(riddle.channelId).then(c => c.messages.edit(riddle.messageId, this.riddleMessage(n, riddle.question, riddle.solvers.length))).catch(() => null);
             this.save();
-            return { content: early
+            return { early, content: early
                 ? `👣 **${escapeMarkdown(name)}** followed the footprints on note #${n}! Ambush! **−${dealt}** grump (+${points})`
                 : `👣 **${escapeMarkdown(name)}** followed the footprints on note #${n}! (+${points})` };
         });
