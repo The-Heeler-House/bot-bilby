@@ -526,7 +526,7 @@ They're fixed IDs handled by one global InteractionCreate event, so old messages
 
 ### 8.5 Testing
 
-A fake-client run of the whole fight passes **97 checks**:
+A fake-client run of the whole fight passes **103 checks**:
 - **Getting started:** nobody plays before the start; the board posts in the board channel; the board channel's name and topic update and are restored on reset; throws are public and show his health; cooldowns; My stats.
 - **Throws and blizzards:** points equal the raw roll; a blizzard at 8 throwers.
 - **Cheer:** one mug a day, none to yourself, and a guaranteed crit.

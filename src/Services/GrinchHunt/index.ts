@@ -117,7 +117,7 @@ const RUNNING: GrinchStatus[] = ["live", "stunned", "cornered", "finale", "pause
 type Payload = { content?: string; embeds?: EmbedBuilder[]; components?: ActionRowBuilder<ButtonBuilder>[] };
 
 export type Hit = { name: string; base: number; crit: boolean; urgent: boolean };
-export type Reply = { content: string; ephemeral?: boolean; embeds?: EmbedBuilder[]; hit?: Hit };
+export type Reply = { content: string; ephemeral?: boolean; embeds?: EmbedBuilder[]; hit?: Hit; /** Refused because of the cooldown. */ cooling?: boolean };
 
 export function isStaffMember(userId: string, member: GuildMember | null | undefined) {
     return devIds.includes(userId) || !!member?.roles?.cache?.has(roleIds.staff);
@@ -779,7 +779,7 @@ export default class GrinchHuntService {
             const blizzard = this.blizzardActive(now);
             const cooldown = (blizzard ? TUNING.cooldownMin / 2 : TUNING.cooldownMin) * MIN;
             if (player.lastThrowAt && now - new Date(player.lastThrowAt).getTime() < cooldown) {
-                return { content: `🧤 Your hands are still frozen! Next throw ${ts(new Date(player.lastThrowAt).getTime() + cooldown)}.`, ephemeral: true };
+                return { content: `🧤 Your hands are still frozen! Next throw ${ts(new Date(player.lastThrowAt).getTime() + cooldown)}.`, ephemeral: true, cooling: true };
             }
 
             const cocoa = player.cocoa;
