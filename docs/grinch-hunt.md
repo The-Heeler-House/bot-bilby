@@ -1,33 +1,38 @@
-# The Grinch Hunt: full spec
+# The Grinch Hunt
 
 Day 11 of the Heeler House 12 days of Christmas. The Grinch takes over Bilby and steals the contest prizes and the rest of the celebration, including Christmas Day itself. Staff play elves who lead the whole server in a snowball fight to win everything back. The fight ends with the day 12 Christmas Day announcement.
 
-Temporary feature: remove after the event, like the card exchange.
+Temporary feature: delete it after the event, along with the card exchange. Files are listed in section 8.
+
+**Status:** built and tested against a fake Discord client. It's on branch `grinch-hunt` and **not live yet**. The plan is to put it live right after the 2pm EST takeover, so the new commands don't spoil it early.
 
 ---
 
-## 1. Timeline (EST, with UTC)
+## 1. Our event
 
-| When | Beat | Who |
+### 1.1 Timeline (EST, with UTC)
+
+| When | What happens | Who |
 |---|---|---|
-| Dec 24, 14:00 (19:00 UTC) | **Takeover.** Bilby becomes Grinch Bilby (nickname and avatar) and announces the theft in server-announcements. Elves sound the alarm. Uses existing commands, no new code. | Staff |
-| 14:00 to hunt start | Grinch Bilby taunts through `bilby, say` / `/grinchstaff say`. Elves "build snowball launchers" in character and tease the opening time. | Staff |
-| **Hunt start** (target 19:00, or whenever it's built and rehearsed) | `/grinchstaff start` posts the live board in the event channel. Snowballs, blizzards, heists and cheer go live. | Staff |
-| Act 1 (100% to 66%) | The chase. | Everyone |
-| **66% beat** (staff pick the time) | Stun: "ARGH, I dropped the prize winner!" A staff elf posts the server icon contest result (Nitro plus role), and the chase vote runs. Then act 2. | Bot, then staff |
-| Act 2 (66% to 33%) | Follow the footprints (riddle trail) or the cookie trap, depending on the vote. | Everyone |
-| **33% beat** (staff pick the time) | Same stun beat: he drops the **poem contest winner**, and a staff elf posts it. Chase vote, then act 3. | Bot, then staff |
-| Act 3 (33% to 1%) | The rooftops: heists come twice as often. Wake the whole house or sneak up quietly, depending on the vote. | Everyone |
-| **Cornered** (1%) | Snowballs stop doing damage, and he waits there for staff. | Bot |
-| **Finale** (day 12 announcement time) | `/grinchstaff finale` opens a 10 minute last stand and someone gets the Final Blow. Grinch Bilby flees, and staff post the day 12 Christmas Day announcement. | Staff, then everyone |
-| After | `/grinchstaff results` posts the stats and award winners, and staff give out the roles by hand. Bilby goes back to normal with `bilby, set character Santa Bilby`, freed just in time for Christmas, or `Bot Bilby`. | Staff |
+| **Dec 24, 14:00** (19:00 UTC) | **Takeover.** Bilby becomes Grinch Bilby (nickname and avatar) and announces the theft. Uses existing commands (1.2). This is also the cut-off for awards (section 6). | Staff |
+| ~14:05 | Put the Grinch Hunt code live. Bilby restarts in about a minute. | Dev |
+| 14:00 to hunt start | Grinch Bilby taunts through `/grinchstaff say`. Elves "build snowball launchers" in character and tease the opening time. | Staff |
+| **Hunt start** (target 19:00) | Set the waypoint times (1.4), then `/grinchstaff start`. Bilby posts the live board and his opening line in the event channel. | Staff |
+| Act 1 (100% to 66%) | The chase: snowballs, blizzards, heists, cheer. | Everyone |
+| **66% beat** | He's stunned: *"ARGHHH! You knocked it right out of my sack! I DROPPED THE PRIZE WINNER!"* The chase vote opens. A staff elf posts the **server icon contest winner** (Nitro plus role), then runs `/grinchstaff continue`. If nobody does, it carries on by itself 30 minutes after the stun. | Bot, then staff |
+| Act 2 (66% to 33%) | 👣 Follow the footprints (riddle trail) or 🍪 the cookie trap, whichever won the vote. | Everyone |
+| **33% beat** | He's stunned again: *"NOT AGAIN! Stop hitting the SACK! There goes the POEM CONTEST WINNER!"* A staff elf posts the **poem contest winner**. There's a second vote, then `continue` or the automatic carry-on. | Bot, then staff |
+| Act 3 (33% to 1%) | The rooftops: heists come twice as often. 🔔 Wake the whole house or 🤫 sneak up quietly, whichever won. | Everyone |
+| **Cornered** (1%) | He's stuck at 1% and snowballs are refused. He waits there as long as needed. | Bot |
+| **Finale** (day 12 announcement time) | `/grinchstaff finale` opens a roughly 10 minute last stand. Whoever deals the last hit gets the **Final Blow**, he flees, and everything stolen is put back. Staff then post the **day 12 Christmas Day announcement**. | Staff, then everyone |
+| After | The Christmas cards go out (1.5). `/grinchstaff results` lists the winners for staff to give roles by hand, and `results public:true` posts the summary. `bilby, set character Santa Bilby` (freed in time for Christmas) or `Bot Bilby` turns him back. | Staff |
 
-### 1.1 Takeover with existing commands
+### 1.2 Takeover with existing commands
 
 1. Post `docs/grinch-bilby.png` in any channel and copy the image link.
 2. `bilby, add character "Grinch Bilby" <image link>` stores the avatar in the database, so the link expiring later is fine.
-3. `bilby, set character Grinch Bilby` sets the server nickname and the **global** avatar. Discord allows about 2 avatar changes an hour, so don't flip it back and forth.
-4. `bilby, announce <message>` posts in server-announcements. `bilby, say <message>` posts in off-topic.
+3. `bilby, set character Grinch Bilby` sets the server nickname and the **global** avatar. Discord allows about 2 avatar changes an hour.
+4. `bilby, announce <message>` posts in server-announcements.
 
 Draft takeover announcement:
 
@@ -39,411 +44,480 @@ Draft elf follow-up, from a staff member:
 
 > 🚨 ELVES TO THE WORKSHOP 🚨 The Grinch has taken over Bilby and stolen the prizes AND our Christmas Day celebration. We're building snowball launchers right now. Be ready tonight at 7pm EST, we're going to need every single one of you.
 
-### 1.2 Channels
+### 1.3 Channels
 
 | Channel | ID | Used for |
 |---|---|---|
-| Event channel | `1585704455989362889` | Members chat and play here. The live board, public snowball, cheer and vote results, blizzards, riddles, and Grinch Bilby's automatic lines. |
-| Server announcements | `961056736398172200` | Big posts by staff: the takeover (`bilby, announce`) and the day 12 announcement. |
-| Small updates | `1582034503017304274` | Bilby posts each beat here automatically: the 66% and 33% drops, vote results, cornered, and the defeat. Staff follow-ups can go here or in announcements. |
-| Heist channels | `962936076404686859`, `1585704455989362889`, `961057412465438822`, `1012812013795295233`, `1448942142306258975` | Where heists can appear. The event channel is one of them. |
+| Event channel | `1585704455989362889` | Members chat and play here. It holds the live board, every public reply (hits, cheer, votes, riddle solves), votes, riddles, and Grinch Bilby's automatic lines. `/snowball` and `/cheer` only work here. |
+| Server announcements | `961056736398172200` | Staff's big posts: the takeover (`bilby, announce`) and the day 12 announcement. Bilby posts nothing here automatically. |
+| Small updates | `1582034503017304274` | Bilby mirrors each beat here automatically: the 66% and 33% stuns, vote results, cornered, the finale and the defeat. |
+| Raid channels | `962936076404686859` (off-topic), `1585704455989362889` (event), `961057412465438822`, `1012812013795295233`, `1448942142306258975` | Where heists can appear, and where he steals emoji or topics. |
+
+### 1.4 Times still to set
+
+Pacing aims for staff-set times (section 4), set with `/grinchstaff waypoints` and changeable at any point:
+
+| Waypoint | Moment | Time |
+|---|---|---|
+| `t66` | Icon contest beat | not yet set |
+| `t33` | Poem contest beat | not yet set |
+| `t1` | Cornered, shortly before the day 12 announcement | not yet set |
+
+Example: `/grinchstaff waypoints t66:21:00 t33:2026-12-25 09:00 t1:2026-12-25 11:30`. If they're never set, pacing stays at ×1, so he falls only as fast as the server hits him.
+
+### 1.5 Christmas cards
+
+The anonymous cards are due on 25 Dec at 12:00 UTC (07:00 EST). **While a real hunt is running, they're held back.** The Grinch stole them too. They go out within a minute of his defeat, or at 12:00 UTC as usual if he was already defeated by then. A rehearsal never holds them. `grinch.holdCardsUntilDefeat` in the config switches this off.
 
 ---
 
 ## 2. The cast
 
-- **Grinch Bilby:** the bot, and the only villain. Automatic lines come from the line bank (section 9). Staff can make him say or react to anything at any time with `/grinchstaff say` and `/grinchstaff react`.
-- **Elves:** the staff, in character with elf nicknames such as "Elf Jalen". They have two in-world powers:
-  - `/grinchstaff rally`: "Elf X rings the sleigh bells!" starts a blizzard straight away. It has a shared 60 minute cooldown and is for waking up a quiet chat.
-  - `/grinchstaff riddle`: posts a riddle during the footprints act.
-- **Everyone else:** the server, throwing snowballs and saving Christmas.
+- **Grinch Bilby:** the bot, and the only villain.
+  - His automatic posts start with `**Grinch Bilby:**` and come from the line bank (section 10).
+  - Staff can make him say anything with `/grinchstaff say`, which posts the text exactly as written, with no prefix.
+  - Staff can make him react with `/grinchstaff react`, or post one of his lines with `/grinchstaff line`.
+- **Elves:** the staff, in character with elf nicknames. Staff means anyone with the staff role (`1073391142881722400`) or a dev ID. Their in-world powers:
+  - `/grinchstaff rally` starts a blizzard straight away: "🔔 *{elf}* rings the sleigh bells! BLIZZARD!"
+  - `/grinchstaff riddle` posts a riddle of their own.
+- **Everyone else:** throws snowballs and saves Christmas.
 
 ---
 
-## 3. Mechanics
+## 3. How it plays
 
-All numbers live in `config.grinch.tuning`, so they can change without a code change. Defaults are below.
+Every number here is a default in `src/Services/GrinchHunt/index.ts` (section 7.2).
 
-### 3.1 The live board
+### 3.1 Who can play
 
-There's one board message in the event channel, edited at most every 20 seconds when something changes. Members chat there too, so it's **sticky**: whenever 15 or more messages have been posted below it, and at most every 3 minutes, Bilby deletes the old board and posts it again at the bottom. It isn't pinned, because each re-post would add a "pinned a message" notice.
+- **Before `start`:** nobody. Commands answer "The hunt hasn't started yet."
+- **Rehearsal** (`start rehearsal:true`): staff only. Members are told the hunt hasn't started.
+- **Live:** everyone in the server. Accounts that joined after the takeover can play but can't win awards (section 6).
+
+### 3.2 Public and private replies
+
+The channel should feel lively, so these post publicly:
+- snowball hits
+- cheer
+- votes
+- riddle solves
+- the leaderboard
+
+These are private, so they never flood the chat:
+- refusals: on cooldown, stunned, cornered, paused, already voted, already pressed, a wrong riddle answer, or the wrong channel
+- **How to play**
+
+Mentions in Bilby's posts never ping anyone.
+
+### 3.3 The live board
+
+There's one board message in the event channel:
 
 ```
-[embed, red]  The Grinch is 61% grumpy
-███████████▌░░░░░░░░  30,512 / 50,000
-Act 2 · Follow the footprints          (or: Stunned / Cornered / Blizzard!)
-Recovered: Server icon contest prize ✓ · ??? (33%) · Christmas Day (0%)
-Blizzard building: 5 of 8 throwers (last 3 min)          (or: BLIZZARD for 3:12)
+[red embed]  The Grinch is 61% grumpy
+`████████████░░░░░░░░` **30,512** / 50,000
+Act 2 · 👣 Follow the footprints
+Recovered: ✅ Server icon contest prize · 🎁 Poem contest prize (33%) · 🎁 Christmas Day (0%)
+🌨️ Blizzard building: 5 of 8 throwers in the last 3 min        ← only while live or in the finale
 Last hits: bingo_fan −104 · muffin.c −312 (critical!) · chilli_mum −91
-Top 3: muffin.c 2,410 · stripe_ok 2,155 · jean-luc 1,980
-[Throw a snowball] [Leaderboard] [How to play]
+footer: /snowball or the button · one throw every 10 min · /cheer someone for a guaranteed crit
+[❄️ Throw a snowball] [Leaderboard] [How to play]
 ```
 
-- **Leaderboard** posts the top 10 publicly.
-- **How to play** shows the rules from section 3, and only the person who pressed it sees it.
+- **Percent and bar:** the percent is health over 50,000, rounded up. The bar is 20 blocks.
+- **Status line:**
 
-**Replies are public** so the channel feels lively: snowball hits, cheer, votes and riddle solves all post in the channel for everyone. Only refusals are private (on cooldown, he's stunned, already voted, wrong riddle answer), so they don't flood the chat.
+  | State | Line |
+  |---|---|
+  | Act 1 | `Act 1 · The chase` |
+  | Act 2 | `Act 2 · 👣 Follow the footprints` or `🍪 The cookie trap` |
+  | Act 3 | `Act 3 · The rooftops · 🔔 The whole house is awake` or `🤫 Sneaking up` |
+  | Stunned | "😵 Stunned! He dropped something. Hold fire!" |
+  | Cornered | "🏠 Cornered on the roof! The elves are getting ready…" |
+  | Finale | "⚔️ THE LAST STAND! THROW EVERYTHING!" |
+  | Paused | "⏸️ Paused" |
+  | Defeated | "🎄 Christmas is saved!" |
 
-### 3.2 Snowballs
+- **Blizzard line:** "🌨️ BLIZZARD! … Ends {time}" during a blizzard, and "🤫 No blizzards while sneaking (only elf rallies)" under sneak.
+- **Defeated:** the embed turns green, the title becomes "The Grinch has been defeated!", and the throw button is disabled.
+- **Updates:** the board is edited at most every 20 seconds, whenever something changes.
+- **Stays at the bottom:** members chat in the channel, so once **15 messages** are below the board, and at most every **3 minutes**, Bilby posts a fresh board at the bottom and deletes the old one. Chat is counted from message events and never read. The board isn't pinned, because every re-post would add a "pinned a message" notice.
+- **Buttons:** **Leaderboard** posts the top 10 publicly. **How to play** shows the rules privately. Old boards' buttons keep working.
 
-- Thrown with `/snowball` from anywhere, or the board button.
-- Damage is 80 to 120, uniform. 10% are critical hits for ×3.
-- Cooldown is 10 minutes, or 5 during a blizzard. It's counted from the last throw that landed. A refused throw (stunned, cornered or paused) uses no cooldown.
-- The reply is public, for example:
-  - "Direct hit! −104. Next throw in 10 minutes."
-  - "CRITICAL! −312, right in the Santa hat."
-- Each hit adds one line to the board's feed.
+### 3.4 Snowballs
 
-### 3.3 Blizzards
+- Thrown with `/snowball` in the event channel (anywhere else gives a private pointer to it) or the board button.
+- **Damage:** a roll of 80 to 120, ×3 on a critical hit (10%, or guaranteed with cocoa), ×2 during a blizzard, ×0.8 under the cookie trap (act 2), ×1.25 under sneak (act 3), then rounded. That number is what the reply shows and what the player scores. His health drops by that number × pacing (section 4).
+- **Cooldown:** 10 minutes from your last throw, or 5 if a blizzard is on when you throw. A refused throw doesn't use it. If you're on cooldown you're told privately when you can throw next.
+- **Replies:**
+  - `❄️ **name** hit the Grinch for **104**!`
+  - `💥 **CRITICAL!** **name** nailed the Grinch for **312**!` with one of his crit lines quoted underneath.
+  - Then `☕ (hot cocoa power)` and `🌨️ (blizzard bonus)` where they apply, and the blizzard start or `⚔️ THAT'S THE FINAL BLOW! 🎄` when that happens.
+- Every hit goes on the board's feed.
 
-- Triggered by 8 different throwers within 3 minutes, or by a staff rally.
-- Lasts 5 minutes: damage ×2 and cooldown halved.
-- At most one every 30 minutes. A rally ignores this gap but has its own 60 minute cooldown.
-- When one starts, there's a public post in the event channel with a line, and the board shows a countdown.
+### 3.5 Blizzards
 
-### 3.4 Heists
+- **Natural:** **8** different throwers within **3 minutes** start a blizzard (6 under 🔔 wake). It's announced in the reply of the throw that triggered it, plus a Grinch line. There's at least **30 minutes** between natural blizzards, and none at all under 🤫 sneak.
+- **Rally:** `/grinchstaff rally` works while live or in the finale, except during a blizzard. It ignores the 30 minute gap but has its own shared **60 minute** cooldown, and works even under sneak.
+- **Effect:** **5 minutes** of double damage and halved cooldowns. The board shows the countdown.
+- A blizzard ends straight away when he's stunned or cornered. The thrower count starts again from zero after each blizzard.
 
-- **Schedule:** a random gap of 60 to 120 minutes after the previous heist ends, or 30 to 60 in act 3. There are none while stunned, cornered, paused or in the finale.
-- **Where:** a random channel from `heistChannelIds` whose last message is under 10 minutes old, read from `lastMessageId` through `SnowflakeUtil`, so it doesn't need Message Content. If none qualifies, it tries again in 5 minutes.
-- **Post:** Grinch Bilby's heist line with a 🛑 **Stop him!** button and a live counter: "Elves needed: 3 of 5 · 0:47 left". Each person can press once.
-- **Needed:** 5 different people within 90 seconds, or 7 in act 3. The cookie trap lowers this by 2.
-- **Foiled:** he takes 3% of total health (paced), doubled under the cookie trap. Each rescuer gets +150 points and a "heist foiled" credit. The message is edited with the foiled line.
-- **Failed:** he heals 2%, capped (section 3.7). The message is edited with the gloat line.
-- **He really steals something** (`tuning.cosmeticTheft`, on):
-  - On a failed heist, if the channel name has one of the festive emoji (🎄🎁⛄❄️🦌🔔), Bilby removes the first one.
-  - If it doesn't, he **steals the channel topic** instead and replaces it with "This topic has been stolen by the Grinch. 🎁"
-  - Bilby saves the original either way. The next foiled heist anywhere puts back the oldest stolen thing, and the defeat puts back everything.
-  - Discord allows 2 name or topic edits per 10 minutes per channel, which heists never come near.
-  - Bilby needs Manage Channels on the heist channels.
+### 3.6 Heists
 
-### 3.5 Chase votes
+- **When:** the first comes 60 to 120 minutes after the start. Each later one is a fresh random gap after the last ends: 60 to 120 minutes, or 30 to 60 once it's act 3. A heist only starts while the hunt is live, so if one comes due during a stun or pause, it waits until play resumes.
+- **Where:** a random raid channel with a message in the last **10 minutes**, judged by the age of its last message, without reading it. If none qualifies, it tries again in 5 minutes. Staff can start one anywhere with `/grinchstaff heist channel:`.
+- **The post:**
+  > 🦹 **Grinch Bilby:** {heist line}
+  > **HEIST!** 5 different elves must press **Stop him!** {in 90 seconds}. Elves so far: **3 of 5**
+  >
+  > [🛑 Stop him!]
+- **Needed:** **5** different people within **90 seconds**. It's 7 in act 3, 2 fewer under the cookie trap, and never fewer than 2. Each press updates the counter. Pressing twice is refused privately.
+- **Foiled** the moment the last elf presses:
+  - He takes 3% of 50,000 × pacing, doubled under the cookie trap. This only happens while he's live or in the finale.
+  - Every rescuer gets **+150** and a heist credit.
+  - The oldest theft is put back.
+  - The post becomes "✅ **HEIST FOILED!** @… stopped him! (+150 each, −N grump)" with a foiled line.
+- **Failed** when time runs out:
+  - He heals 2% (section 3.10), only while live.
+  - He steals something.
+  - The post becomes "❌ **He got away with it!** Only x of y elves made it. (+N grump)" with a gloat line.
+- **What he steals** (`cosmeticTheft`):
+  - If the channel name has a festive emoji (🎄 🎁 ⛄ ❄️ 🦌 🔔), he removes the first one and tidies any leftover `-`, `_` or `|`.
+  - If it doesn't, he steals the **topic** instead. It becomes "This topic has been stolen by the Grinch. 🎁" and he gloats in that channel. Each channel's topic can only be stolen once at a time.
+  - Every foiled heist puts back the **oldest** theft, restoring that whole channel (name and topic). The defeat and `reset` put back everything.
+  - This needs Manage Channels. Without it, heists still work and the theft is just skipped, with a note in the bot logs.
+- If he's defeated during a heist, it's cancelled ("🎄 The Grinch has fled. Heist cancelled!").
 
-They open at the 66% and 33% beats and run for 15 minutes while he's stunned. Each option is a button, each member gets one vote worth +25 points, and the counts are shown live. A tie is decided at random.
+### 3.7 The 66% and 33% beats
 
-| Beat | Option | Effect on the next act |
-|---|---|---|
-| 66% | 👣 **Follow the footprints** | The riddle trail (3.6). Everything else is normal. |
-| 66% | 🍪 **Set a cookie trap** | Heists need 2 fewer people and do double damage. Snowballs do 20% less. |
-| 33% | 🔔 **Wake the whole house** | Blizzards need 2 fewer throwers. He heals twice as fast when the server is quiet. |
-| 33% | 🤫 **Sneak up quietly** | Snowballs do 25% more. Only staff rallies can start a blizzard. |
+1. He's **stunned**:
+   - His line is posted in the event channel and small updates.
+   - Any blizzard ends.
+   - Throws are refused: "He's digging through the snow for what he dropped. Hold fire!"
+   - Riddles can't be answered.
+2. **The vote opens** in the event channel and lasts **15 minutes**:
 
-The result is announced with a Grinch line that reacts to it and shown on the board.
+   | Beat | Option | Next act |
+   |---|---|---|
+   | 66% | 👣 **Follow the footprints** | The riddle trail (3.8). |
+   | 66% | 🍪 **Set a cookie trap** | Heists need 2 fewer elves and do double damage. Snowballs do 20% less. |
+   | 33% | 🔔 **Wake the whole house** | Blizzards need 6 throwers. He heals twice as fast when it's quiet. |
+   | 33% | 🤫 **Sneak up quietly** | Snowballs do 25% more. Only elf rallies can start blizzards. |
 
-### 3.6 Riddle trail (only in the footprints act)
+   - The post updates its counts live.
+   - Each member gets one vote, worth **+25**, with a public "🗳️ @user voted …! (+25)".
+   - **When it closes:** the most votes wins, and a tie is decided at random. The post changes to "🗳️ **The elves have decided!**", the result goes to the event channel and small updates, and he reacts in character.
+3. **A staff elf posts the prize:** the icon contest at 66%, the poem contest at 33%.
+4. **It carries on** when both of these are true:
+   - the vote has closed
+   - either 30 minutes have passed since the stun, or staff ran `/grinchstaff continue`
 
-- There are 3 riddles in the act. Bilby posts one roughly every third of the act's planned time. Staff can post their own at any time with `/grinchstaff riddle question answers`, where `answers` is a list separated by `|`.
-- If staff don't post any, it falls back to the bank in section 10.
-- **The post:** "The Grinch dropped a note in the snow…" plus the riddle and an **Answer** button. The button opens a modal with one text field.
-- **Checking:** answers are lowercased, punctuation and a leading a/an/the are removed, and a trailing "s" is trimmed. Then they're compared with the accepted answers.
-- A wrong answer gives a 30 second retry cooldown for that person on that riddle.
-- **Correct:** for the first 10 solvers, each deals 0.5% of total health (paced) and gets +200 points. Later solvers get +50 and do no damage. Each solve is announced publicly ("{user} followed the footprints!") without giving the answer away, and the riddle post counts the solvers.
-- A riddle closes when the act ends.
+   Running `continue` while the vote is still open makes it carry on as soon as the vote closes. Bilby then posts "❄️ **The chase is back on!**" (act 2) or "❄️ **Up on the rooftops!**" (act 3).
 
-### 3.7 Floors, healing and waypoints
+### 3.8 Riddle trail
 
-- His health can't go below the **next waypoint** (66%, 33%, then 1%) until that beat has run.
-- Healing (failed heists and the quiet server) is capped at the **last waypoint passed**, so a recovered prize is never lost.
-- **Quiet server:** if nobody has thrown for 20 minutes, he heals 0.5% of total health every 10 minutes, or twice that under "Wake the whole house". It shows on the board as "The Grinch is getting comfy…".
+- **Automatic riddles:** only in act 2, and only if 👣 footprints won. Bilby posts **3** from the bank in section 11, never repeating one.
+  - The first comes 5 minutes into the act.
+  - The rest are spread over the time left before the 33% waypoint, at least 30 minutes apart, or every 45 minutes if that waypoint isn't set.
+- **Staff riddles:** `/grinchstaff riddle question: answers:a|b|c` posts one straight away, in any act, while the hunt is live.
+- **The post:**
+  > 👣 **Grinch Bilby:** Oops, dropped a note in the snow. Definitely not a clue. Don't read it.
+  > 📜 **Note #n:** *riddle*
+  > k elves have followed these footprints so far. The first 10 hit him hard!
+  >
+  > [👣 Answer]
 
-### 3.8 Beats
-
-- **Stun at 66% and 33%:**
-  1. Grinch Bilby posts the beat line in the event channel and the small-updates channel.
-  2. The chase vote opens in the event channel.
-  3. Throws are refused in character, without using the cooldown: "He's digging through the snow for what he dropped. Hold fire!"
-  4. A staff elf posts the recovered prize: the icon contest at 66%, the poem contest at 33%.
-  5. It ends on `/grinchstaff continue`, or by itself after 30 minutes. Either way it waits at least until the vote has closed.
-- **Cornered at 1%:**
-  - Throws are refused: "He's cornered on the roof! The elves are getting ready…"
-  - Posted in the event channel and small updates.
-- **Finale:**
-  - `/grinchstaff finale`, only valid while cornered, posts the finale line and the elves' rally.
-  - The floor is lifted. Damage gets an extra multiplier so the last 1% falls in about 10 minutes at the current throw rate.
-  - Whoever deals the last hit gets the **Final Blow**.
-  - If nobody has thrown after `finaleMin`, `/grinchstaff defeat` ends it by force.
-- **Defeat:**
-  1. The defeat line.
-  2. The board's final state: "Christmas is saved."
-  3. Cosmetic theft is put back.
-  4. Staff post the day 12 announcement.
+  The button opens a one-line answer box.
+- **Checking:** answers are lowercased, accents and punctuation are removed, a leading a/an/the is dropped, and a trailing "s" is trimmed. "The Snowflakes!" matches `snowflake`.
+- **Wrong:** private "Not quite…", and that person waits 30 seconds before trying that riddle again.
+- **Right:** among the first **10** solvers, each deals 0.5% of 50,000 × pacing and scores **+200**. Later solvers get **+50** and do no damage. It's announced publicly, without the answer: "👣 **name** followed the footprints on note #n! Ambush! −N grump (+200)".
+- A riddle belongs to the act it was posted in. It closes when that act ends, and can't be answered while he's stunned or cornered.
 
 ### 3.9 Cheer
 
-- `/cheer member` sends a mug of hot cocoa: the member's next snowball is a guaranteed critical hit.
-- The giver gets +25 points, and Bilby posts a public line in the event channel mentioning both.
-- Once per UTC day per giver. Not yourself, not a bot, and not the same person twice in the event.
-- Cocoa doesn't stack. Giving it to someone who already has some is refused: "They're already holding a mug!"
+- `/cheer member:` in the event channel gives that member hot cocoa: their next snowball is a **guaranteed critical hit**.
+- **Rules:**
+  - one mug per giver per UTC day
+  - not yourself, and not a bot
+  - never the same person twice in the event
+  - not someone who's already holding a mug
+- The giver gets **+25**. The public post is "☕ @giver gave @member a mug of hot cocoa! …", with a disgusted Grinch line.
+
+### 3.10 Floors, healing and waypoints
+
+| Act | He can't drop below | He can't heal above |
+|---|---|---|
+| 1 | 33,000 (66%), which triggers the 66% beat | 50,000 |
+| 2 | 16,500 (33%), which triggers the 33% beat | 33,000 |
+| 3 | 500 (1%), which triggers cornered | 16,500 |
+| Finale | 0, which is the defeat | — |
+
+- Progress is never lost: a recovered prize stays recovered.
+- **Quiet server:** while live, if nobody has thrown for **20 minutes**, he heals 0.5% every **10 minutes** (twice that under 🔔 wake). The first heal of each quiet spell posts an idle taunt. Any throw stops it.
+- **Healing and pacing:** healing is divided by pacing when pacing is above 1, so a struggling server is never pushed back harder.
+
+### 3.11 Cornered and finale
+
+- **Cornered:**
+  - The line is posted in the event channel and small updates, and any blizzard ends.
+  - Throws are refused ("He's cornered on the roof! The elves are getting ready…").
+  - No new heists. One already running finishes, and its theft still happens if it fails.
+- **`/grinchstaff finale`** (only while cornered):
+  - Posts his finale line to both channels, then "⚔️ **THE LAST STAND!** … EVERY ELF, THROW EVERYTHING YOU'VE GOT!"
+  - The floor is gone.
+  - Pacing targets **0 health 10 minutes later**, unsmoothed and capped at ×5.
+  - No heists or riddles in the finale.
+- **The Final Blow** goes to whoever's snowball takes him to 0. Bilby posts "🎄 **CHRISTMAS IS SAVED!** @user landed the **Final Blow**!" and the defeat line, then puts back everything stolen and releases the cards.
+- `/grinchstaff defeat` forces it at any point, with no Final Blow.
 
 ---
 
-## 4. Pacing: he falls on schedule
+## 4. Pacing
 
-Staff set waypoint times: 66% at T1, 33% at T2 and 1% at T3. T3 should be shortly before the day 12 announcement.
-
-Every 15 seconds:
+Every 15 seconds, while live or in the finale:
 
 ```
-target    = next waypoint not yet reached
-required  = (hp − target.hp) / max(target.at − now, 1 min)     # health per minute
-observed  = paced-free damage dealt in the last 60 min / 60   # first hour: use required
+target    = finale ? (0 hp, finaleAt + 10 min) : (this act's waypoint hp, its time)
+            no time set → pacing unchanged (starts at ×1)
+required  = (hp − targetHp) / max(minutes until target, 1)
+observed  = unpaced damage in the last 60 min / clamp(minutes since start, 5, 60)
+            nothing dealt yet → pacing unchanged
 raw       = required / observed
-cap       = now > target.at ? 5 : 2.5
-pacing    = clamp(0.7 · pacing + 0.3 · raw, 0.5, cap)
+pacing    = finale ? raw : 0.7 · pacing + 0.3 · raw
+pacing    = clamp(pacing, 0.5, finale or past the target time ? 5 : 2.5)
 ```
 
-- Damage is multiplied by `pacing`. Healing is divided by it when it's above 1, so a struggling server is never pushed back harder.
-- **Points never are.** The leaderboard uses raw rolls, so pacing never changes anyone's score.
-- A busy server can still reach a waypoint early. The floor then holds him there until the beat, and staff can `continue` early or wait.
-- `/grinchstaff waypoints` can move the times mid-event.
+- Unpaced damage includes snowballs, heists and riddles.
+- **Points never use pacing.** The leaderboard is raw rolls, so nobody's score is ever skewed.
+- A busy server can still reach a waypoint early. The floor holds him there until the beat runs.
+- `/grinchstaff status` shows the current pacing.
 
 ---
 
-## 5. Points, eligibility and awards
+## 5. Points
 
 | Source | Points |
 |---|---|
-| Snowball | The rolled damage, including crit, blizzard and vote modifiers. Not pacing. |
+| Snowball | The number shown in the reply: roll × crit × blizzard × vote modifier, not pacing |
 | Foiled heist | +150 to each rescuer |
 | Riddle | +200 for the first 10 solvers, then +50 |
 | Vote | +25 |
 | Cheer sent | +25 |
 
-- **Eligible for awards:** members who joined the server before the takeover and aren't bots. Anyone can play, but newer accounts can't win, which stops alt farming.
-- **Christmas Saviour:** the top 10 by points.
-- **Final Blow:** the last hit.
-- **Heist Hero:** the most foiled heists, with points as the tie-break.
+The leaderboard (`/grinch leaderboard` or the board button) is public and shows the top 10 with points above 0.
 
-`/grinchstaff results` shows staff (privately) the winners with their user IDs, so staff can give out the roles by hand. `results public:true` posts the public summary: total snowballs, crits, blizzards, heists foiled and failed, riddles solved, players, the top 10, the Final Blow and the Heist Hero.
+## 6. Awards (staff give the roles by hand)
+
+- **Eligible:** members still in the server, not bots, who **joined before the takeover** (`grinch.takeoverAt` = `2026-12-24T19:00:00Z`, 2pm EST).
+- **Christmas Saviour:** the top 10 eligible players by points.
+- **Final Blow:** whoever dealt the last hit, whatever their join date.
+- **Heist Hero:** the eligible player with the most foiled heists, with points as the tie-break.
+- **`/grinchstaff results`:** privately shows the public summary plus the winners' names and user IDs.
+- **`results public:true`:** also posts the summary in the event channel. It covers:
+  - totals: snowballs, crits, blizzards, heists stopped and lost, riddles, cocoa and elves
+  - the Final Blow, the Heist Hero and the top 10
 
 ---
 
-## 6. Architecture
+## 7. Staff reference
 
-It follows the card exchange's patterns: buttons that survive restarts through fixed customIds and one global InteractionCreate handler, a timer started on ClientReady, and staff-only access until it's started.
+### 7.1 `/grinchstaff`
+
+It's hidden from members by default (Manage Messages), and also checks for the staff role or a dev ID. All replies are private.
+
+| Subcommand | Options | Effect |
+|---|---|---|
+| `start` | `rehearsal` (yes/no) | Posts his opening line and the board, and schedules the first heist. With rehearsal, only staff can play and the cards aren't held. You can't start for real while a rehearsal is running: `reset` it first. |
+| `status` | | Status, act, health, pacing, waypoints, modifiers, the next heist, the theft count, the stun or vote timer, and stats. |
+| `pause` / `resume` | | Pause stops throws, new heists, healing and the tick. End times keep counting in real time, so a vote, stun or heist that ran out during the pause is resolved on the first tick after resuming. Resuming resets the quiet-server timer and reschedules an overdue heist. |
+| `continue` | | Ends a stun: straight away if the vote is closed, otherwise as soon as it closes. |
+| `say` | `message`, `channel` (default: event channel), `reply_to` (message link), `image` | Bilby posts the message exactly as written. User mentions ping. Replies with a link to the post. |
+| `react` | `message_link`, `emoji` | Bilby reacts. |
+| `line` | `trigger` (any line bank key except the refusals), `channel` | Posts a random line for that trigger, prefixed `**Grinch Bilby:**`. |
+| `rally` | | The elf rally blizzard (3.5). |
+| `heist` | `channel` (default: a busy raid channel) | Starts a heist now. Live only, one at a time. |
+| `riddle` | `question`, `answers` (separated by `\|`) | Posts a riddle now. Live only. |
+| `waypoints` | `t66`, `t33`, `t1` | Sets pacing targets. Accepts `21:30` or `9:30pm` (EST, the next time that comes round), `2026-12-25 09:00` (EST), a Discord timestamp `<t:…>`, or Unix seconds. Works before `start` too. |
+| `hp` | `action` (set/damage/heal), `amount` | Changes his health by hand, clamped to the current floor and ceiling. Landing on the floor triggers the beat. |
+| `finale` | | Cornered only. Opens the last stand. |
+| `defeat` | | Forces the defeat. |
+| `results` | `public` (yes/no) | Section 6. |
+| `reset` | | Only on a rehearsal, or before or after the real hunt. Puts back everything stolen, deletes the board, wipes all players and stats, and keeps the waypoint times. |
+
+### 7.2 Member commands
+
+- `/snowball`: throw a snowball. Event channel only.
+- `/cheer member`: give someone cocoa. Event channel only.
+- `/grinch leaderboard`: the public top 10.
+- `/grinch help`: the rules, privately.
+
+### 7.3 Tuning defaults
+
+These are in `DEFAULT_TUNING` in `src/Services/GrinchHunt/index.ts`. Any of them can be overridden with a `grinch.tuning` object in the config, which then needs a restart.
+
+| Key | Default | Key | Default |
+|---|---|---|---|
+| `maxHp` | 50000 | `heistWindowSec` | 90 |
+| `dmgMin` / `dmgMax` | 80 / 120 | `heistActiveMin` | 10 |
+| `critChance` / `critMult` | 0.1 / 3 | `heistHit` / `heistHeal` | 0.03 / 0.02 |
+| `cooldownMin` | 10 | `cosmeticTheft` | true |
+| `blizzardThrowers` | 8 | `boardRepostAfterMsgs` | 15 |
+| `blizzardWindowMin` | 3 | `boardRepostMinGapMin` | 3 |
+| `blizzardMin` | 5 | `boardEditGapSec` | 20 |
+| `blizzardGapMin` | 30 | `idleMin` / `regenEveryMin` / `regen` | 20 / 10 / 0.005 |
+| `rallyGapMin` | 60 | `stunMaxMin` / `voteMin` / `finaleMin` | 30 / 15 / 10 |
+| `heistEveryMin` | [60, 120] | `riddleHit` / `riddleFirstN` | 0.005 / 10 |
+| `heistEveryAct3Min` | [30, 60] | `riddleRetrySec` / `autoRiddles` | 30 / 3 |
+| `heistNeeded` / `heistNeededAct3` | 5 / 7 | `pacingMin` / `pacingMax` / `pacingLate` | 0.5 / 2.5 / 5 |
+
+### 7.4 Permissions Bilby needs
+
+- **Event channel and small updates:** View, Send Messages, Embed Links, Read Message History.
+- **Raid channels:** View, Send Messages, Read Message History, and **Manage Channels** for stealing emoji and topics.
+- **Not needed:** Manage Roles, because awards are by hand, and the Message Content intent, because nothing reads what people write.
+
+---
+
+## 8. Implementation
+
+### 8.1 Files
 
 ```
-src/Services/GrinchHunt/
-  index.ts      GrinchHuntService: state, action queue, tick, pacing, beats, results
-  heists.ts     scheduling, channel pick, resolve, cosmetic theft and restore
-  riddles.ts    posting, modal answers, answer normalisation
-  board.ts      board embed and buttons
-  lines.ts      line bank (section 9) and riddle bank (section 10)
-src/Services/Database/models/grinchEvent.ts
-src/Services/Database/models/grinchPlayer.ts
-src/Commands/slash/snowball.ts       /snowball
-src/Commands/slash/cheer.ts          /cheer member
-src/Commands/slash/grinch.ts         /grinch leaderboard · /grinch help
-src/Commands/slash/grinchstaff.ts    staff controls (hidden by default perms plus staff role check)
-src/Events/events/grinchInteractions.ts
-    buttons: grinch:throw · grinch:lb · grinch:help · grinch:heist · grinch:vote:<option> · grinch:riddle:<n>
-    modal:   grinch:riddle-answer:<n>
+config/default.json                           "grinch" section (8.4)
+src/Services/GrinchHunt/index.ts              GrinchHuntService: state, queue, tick, pacing, board, snowballs,
+                                              blizzards, heists, theft, votes, riddles, cheer, results, staff
+                                              actions; cardsHeldByGrinch()
+src/Services/GrinchHunt/lines.ts              line bank, riddle bank, answer normalisation
+src/Services/Database/models/grinchEvent.ts   event document type
+src/Services/Database/models/grinchPlayer.ts  player document type
+src/Services/Database/index.ts                registers grinchEvent and grinchPlayers (unique index on userId)
+src/Services/index.ts                         services.grinch
+src/Services/Christmas/index.ts               holds the cards while the hunt runs
+src/Commands/slash/snowball.ts                /snowball
+src/Commands/slash/cheer.ts                   /cheer
+src/Commands/slash/grinch.ts                  /grinch leaderboard | help
+src/Commands/slash/grinchstaff.ts             /grinchstaff, plus parseTime()
+src/Events/events/grinchInteractions.ts       buttons and the riddle answer box
+src/Events/events/grinchMessages.ts           counts event-channel messages for the board re-post
+docs/grinch-bilby.png                         the avatar
 ```
 
-`GrinchHuntService` is registered in `Services` next to `christmas`.
+Interaction IDs:
+- buttons: `grinch:throw`, `grinch:lb`, `grinch:help`, `grinch:heist`, `grinch:vote:<option>`, `grinch:riddle:<n>`
+- answer box: `grinch:riddle-answer:<n>`
 
-### 6.1 Data (MongoDB)
+They're fixed IDs handled by one global InteractionCreate event, so old messages keep working after a restart. They only respond in The Heeler House.
 
-`grinchEvent`, a single document with `_id: "event"`:
+### 8.2 State and persistence
 
-```ts
-{
-  status: "setup" | "live" | "stunned" | "cornered" | "finale" | "defeated" | "paused",
-  pausedFrom?: Status,
-  maxHp: number, hp: number, act: 1 | 2 | 3,
-  waypoints: { hpFraction: 0.66 | 0.33 | 0.01, at: Date, reachedAt?: Date }[],
-  pacing: number,
-  boardMessageId?: Snowflake, messagesSinceBoard: number, boardPostedAt?: Date,
-  recentHits: { userId: Snowflake, raw: number, crit: boolean, at: Date }[],   // pruned to 60 min
-  recentThrowers: { userId: Snowflake, at: Date }[],                          // blizzard window
-  blizzard: { endsAt?: Date, lastAt?: Date }, lastRallyAt?: Date,
-  stun?: { beat: "66" | "33", until: Date },
-  vote?: { beat: "66" | "33", options: string[], ballots: Record<Snowflake, string>, endsAt: Date, messageId: Snowflake },
-  modifiers: { act2?: "footprints" | "trap", act3?: "wake" | "sneak" },
-  heist?: { channelId, messageId, needed: number, rescuers: Snowflake[], endsAt: Date },
-  nextHeistAt?: Date,
-  stolen: { channelId: Snowflake, kind: "name" | "topic", original: string | null, at: Date }[],
-  riddles: { n: number, question: string, answers: string[], messageId: Snowflake, solvers: Snowflake[], postedAt: Date }[],
-  nextRiddleAt?: Date,
-  lastThrowAt?: Date, lastRegenAt?: Date,
-  takeoverAt: Date, startedAt?: Date, finaleAt?: Date, defeatedAt?: Date, finalBlowBy?: Snowflake,
-  stats: { throws, crits, blizzards, heistsFoiled, heistsFailed, riddlesSolved, cheers }
-}
-```
+- **One event document:** `grinchEvent` with `_id: "event"`, held in memory. The fields are in `models/grinchEvent.ts`:
+  - status, rehearsal flag, health, act, waypoints, pacing
+  - board message and the count of messages since it was posted
+  - recent damage, hits and throwers
+  - blizzard, rally, stun, vote and modifiers
+  - the current heist and when the next is due
+  - thefts, riddles, timers and stats
+- **Players:** one `grinchPlayers` document per user, with points, throws, crits, heists foiled, riddles solved, last throw, cocoa, last cheer day, who they've cheered, votes and riddle retry times.
+- **No races:** every change goes through one promise queue, so health, floors, beats and the Final Blow can't clash. Discord posts are started from the queue but never waited on, so a slow API never holds up throws.
+- **Saving:** the event is saved 5 seconds after a change, and straight away on status changes, heists, theft, new votes and new riddles. Player updates are atomic upserts, so points are never lost. A crash loses at most 5 seconds of health changes.
+- **On restart:** it reloads the event and re-posts the board if it's missing. Every timer works from a stored end time, so anything that was due while it was down resolves on the first tick.
 
-`grinchPlayers`, with a unique index on `userId`:
+### 8.3 The tick (every 15 seconds while running and not paused)
 
-```ts
-{ userId, points, throws, crits, heistsFoiled, riddlesSolved, lastThrowAt?, cocoa: boolean,
-  cheerDay?: "YYYY-MM-DD", cheered: Snowflake[], votes: string[], riddleRetryAt?: Record<n, Date> }
-```
+1. Drop recent-damage entries older than 60 minutes and blizzard-window throwers older than 3 minutes.
+2. Close a vote whose time is up. End a stun whose vote is closed and whose time is up.
+3. Update pacing (live or finale).
+4. Quiet-server healing.
+5. Resolve a heist whose time is up, or start one if it's due and he's live.
+6. Post the next automatic riddle if it's due.
+7. Re-post the board if it's buried, otherwise edit it if it's changed and 20 seconds have passed.
 
-### 6.2 Concurrency and persistence
-
-- The bot runs as a single process. The event document is kept in memory, and every change goes through one promise queue (`this.queue = this.queue.then(fn)`). Health, floors, beats and the Final Blow can't race.
-- The event document is saved at most every 5 seconds, and immediately on any status, beat or heist change. Player updates are atomic `$inc`/`$set` upserts, so points are never lost.
-- On ClientReady it loads the document, re-attaches the board, and resolves anything whose `endsAt` passed while it was down (heist, vote, stun).
-
-### 6.3 Tick, every 15 seconds while the event is running
-
-1. Expire the blizzard. Close the vote and apply its modifier. End the stun once its time is up and the vote is closed.
-2. Recompute pacing (section 4).
-3. Quiet-server healing.
-4. Heists: resolve one that's due, or start one if `nextHeistAt` has passed.
-5. Riddles: post the next one if it's due in the footprints act.
-6. Edit the board if anything changed and 20 seconds have passed, or re-post it at the bottom if it has been buried (section 3.1). Counting messages below the board uses MessageCreate events in the event channel only, and never reads their content.
-
-### 6.4 Throw flow, inside the queue
-
-1. Check the status: stunned, cornered and paused get their in-character refusal with no cooldown used. Then check the cooldown.
-2. Roll damage, using up cocoa if the player has it. Multiply by the blizzard, vote and pacing modifiers.
-3. Take the damage, held at the floor.
-4. If he's at a waypoint, start that beat (section 3.8). If it's the finale and he's at 0, he's defeated and the thrower gets the Final Blow.
-5. Add the raw points. Record the thrower in the blizzard window, and start a blizzard if the threshold is met.
-6. Reply.
-
-### 6.5 `/grinchstaff`
-
-| Subcommand | Effect |
-|---|---|
-| `start` | Posts the board, sets `startedAt`, opens all member commands, and schedules the first heist. |
-| `pause` / `resume` | Freezes or unfreezes everything: throws, heists, healing and timers. |
-| `continue` | Ends a stun once the vote has closed. |
-| `say channel message [reply_to] [image]` | Grinch Bilby posts. `reply_to` is a message link. |
-| `react message_link emoji` | Grinch Bilby reacts. |
-| `line trigger [channel]` | Posts a random line for that trigger. |
-| `rally` | An elf rally starts a blizzard. Shared 60 minute cooldown. |
-| `heist [channel]` | Starts a heist now. |
-| `riddle question answers` | Posts a riddle (footprints act only). |
-| `waypoints t66 t33 t1` | `HH:MM` EST today or tomorrow, or a Unix time. |
-| `hp set\|damage\|heal amount` | Changes his health by hand. Floors apply except in the finale. |
-| `finale` | Cornered only. Opens the last stand. |
-| `defeat` | Forces the defeat. |
-| `results [public]` | Shows staff the winners, or posts the public summary. |
-| `reset` | Testing only: allowed before `start` or after `defeated`. Wipes the event and players, deletes the board, and puts back anything stolen. |
-
-**Rehearsal:** `/grinchstaff start rehearsal:true` runs everything for real, but only staff can play, and it doesn't hold back the Christmas cards. When you're done, `/grinchstaff reset` wipes it and keeps the waypoint times. Then use `/grinchstaff start` for the real thing.
-
-### 6.6 Config (`config/default.json`)
+### 8.4 Config
 
 ```json
 "grinch": {
-  "eventChannelId": "1585704455989362889",
-  "updatesChannelId": "1582034503017304274",
-  "heistChannelIds": ["962936076404686859", "1585704455989362889", "961057412465438822", "1012812013795295233", "1448942142306258975"],
-  "tuning": {
-    "maxHp": 50000, "dmgMin": 80, "dmgMax": 120, "critChance": 0.1, "critMult": 3, "cooldownMin": 10,
-    "blizzardThrowers": 8, "blizzardWindowMin": 3, "blizzardMin": 5, "blizzardGapMin": 30, "rallyGapMin": 60,
-    "heistEveryMin": [60, 120], "heistEveryAct3Min": [30, 60], "heistNeeded": 5, "heistNeededAct3": 7,
-    "heistWindowSec": 90, "heistActiveMin": 10, "heistHit": 0.03, "heistHeal": 0.02, "cosmeticTheft": true,
-    "festiveEmoji": ["🎄", "🎁", "⛄", "❄️", "🦌", "🔔"], "boardRepostAfterMsgs": 15, "boardRepostMinGapMin": 3,
-    "idleMin": 20, "regen": 0.005, "regenEveryMin": 10,
-    "stunMaxMin": 30, "voteMin": 15, "finaleMin": 10,
-    "riddleHit": 0.005, "riddleFirstN": 10, "riddleRetrySec": 30,
-    "pacingMin": 0.5, "pacingMax": 2.5, "pacingLate": 5
-  }
+    "eventChannelId": "1585704455989362889",
+    "updatesChannelId": "1582034503017304274",
+    "heistChannelIds": ["962936076404686859", "1585704455989362889", "961057412465438822", "1012812013795295233", "1448942142306258975"],
+    "takeoverAt": "2026-12-24T19:00:00Z",
+    "holdCardsUntilDefeat": true
 }
 ```
 
-### 6.7 Permissions
+### 8.5 Testing
 
-Bilby needs these in the event channel, small updates and the heist channels:
-- Send messages
-- Embed links
-- Add reactions
-- Read message history
-- Manage Channels on the heist channels, for stealing emoji and topics
+A fake-client run of the whole fight passes **50 checks**:
+- **Getting started:** nobody plays before the start; the board posts; throws are public; cooldowns.
+- **Throws and blizzards:** points equal the raw roll; a blizzard at 8 throwers.
+- **Cheer:** one mug a day, none to yourself, and a guaranteed crit.
+- **Heists:** foiled by 5; a failed heist steals the topic of a channel without emoji, or the emoji from one with; a foiled heist restores the oldest theft.
+- **Pacing:** stays within its clamps.
+- **Beats and votes:** the 66% stun; throws refused while stunned; double votes refused; `continue` waits for the vote; the footprints act.
+- **Riddles:** an automatic riddle; wrong answers and the retry wait; a normalised right answer; healing capped at 66%.
+- **Later beats:** the 33% stun and its automatic carry-on into act 3 sneak; cornered; cards held, then released.
+- **Ending:** the finale and the Final Blow; everything stolen restored.
+- **Afterwards:** results eligibility; reset; rehearsal (staff only, no card hold, real start blocked); the board renders; time parsing.
 
-Award roles are given by hand, so Bilby doesn't need Manage Roles.
-
-No Message Content intent is needed, because nothing reads message text.
-
-### 6.8 Card exchange
-
-Cards are set to go out on 25 Dec at 12:00 UTC (07:00 EST) as DMs from Bilby. If the Grinch is still standing then, they'd arrive with his avatar. The proposal is to hold delivery until he's defeated, so the cards become part of the celebration he stole. While the hunt is running, `ChristmasService.tick` would also need `grinchEvent.status === "defeated"`. To be decided.
-
-### 6.9 Testing
-
-The fake-client script, as for the card exchange, covers:
-- floors, waypoints and healing caps
-- stun, vote and `continue`, including a timeout after a restart
-- the cornered state, the finale and the Final Blow
-- blizzards from throwers and from a rally
-- heists foiled and failed, stealing names and topics and putting them back
-- the sticky board re-posting
-- pacing clamps
-- cheer rules
-- riddle answer normalisation and the first-10 cutoff
-- points ignoring pacing
-
-Then a staff rehearsal in the live server and `/grinchstaff reset`.
+It hasn't been run in real Discord yet. A rehearsal (`start rehearsal:true`, then `reset`) is the first real check, but it posts in the real event channel, so only do it while members can't see that channel.
 
 ---
 
-## 7. Build order (about 6 to 7 hours)
+## 9. Not doing
 
-1. Service, models, board, `/snowball`, floors, beats, pacing, staff core (`start`, `pause`, `continue`, `say`, `hp`, `waypoints`, `finale`, `defeat`, `reset`). **Enough to open the hunt.**
-2. Blizzards and rally, then heists with cosmetic theft.
-3. Votes and modifiers. Not needed until 66%, so this can ship during act 1.
-4. `/cheer` and riddles. Riddles aren't needed until act 2, and only if footprints wins.
-5. Results and awards. Not needed until the finale.
-6. Test script and staff rehearsal.
-
----
-
-## 8. Not doing
-
-- Webhook persona or an inside elf: Bilby himself is the Grinch.
-- Giving out roles automatically: staff do it by hand.
+- An inside elf or clues: Bilby himself is the Grinch.
+- A webhook persona.
+- Automatic role awards.
 - Staff pings: staff watch the event channel.
+- Pinning the board.
 - Reading or scoring chat messages.
 
 ---
 
-## 9. Line bank (`lines.ts`, edit freely)
+## 10. Line bank (`lines.ts`)
 
-`{channel}`, `{user}`, `{elf}`, `{n}` and `{option}` are filled in automatically. Each trigger picks one line at random.
+One line per trigger is picked at random. `{channel}`, `{user}`, `{target}`, `{elf}` and `{n}` are filled in.
 
-| Trigger | Lines |
-|---|---|
-| `huntStart` | "Oh, you want them back? Come and get them. Bring a coat." · "Snowballs? SNOWBALLS? That's your plan?" |
-| `crit` (board feed only) | "OW. Right in the hat." · "My EAR. You got my EAR." |
-| `idle` | "Awfully quiet in here. I could get used to this." · "Is that it? Is the snowball war over? Did I win?" · "Shh. Hear that? That's the sound of nobody saving Christmas." |
-| `blizzard` | "Who turned on the WEATHER?!" · "Too many snowballs! TOO MANY SNOWBALLS!" |
-| `rally` | "{elf} rang the sleigh bells and now EVERYONE'S throwing. Rude." |
-| `heistStart` | "Ooh, a Christmas tree in {channel}. Nobody's using it, right?" · "Don't mind me, just borrowing some tinsel from {channel}. Forever." · "{channel} looks far too festive. Let me fix that." |
-| `heistFoiled` | "ACK. Fine. Keep your silly tree. It was crooked anyway." · "{n} elves?! That's cheating!" |
-| `heistFailed` | "Too slow! It's mine now. I'm going to put it in my cave and NOT decorate it." · "Hah! Snoozers are losers, {channel}." |
-| `topicStolen` | "Nice channel topic. Mine now." |
-| `cheer` | "{user} gave {target} a mug of hot cocoa. Disgusting. Wholesome. Disgusting." |
-| `stun66` | "ARGHHH! You knocked it right out of my sack! I DROPPED THE PRIZE WINNER!" |
-| `stun33` | "NOT AGAIN! Stop hitting the SACK! There goes the POEM CONTEST WINNER!" |
-| `vote:footprints` | "Footprints? You'll never follow my footprints. I'm extremely light on my feet." |
-| `vote:trap` | "A cookie trap? Please. I'm far too clever for a… are those choc chip?" |
-| `vote:wake` | "Everyone's AWAKE?! It's the middle of the night!" |
-| `vote:sneak` | "Why is it so quiet? I don't like it when it's quiet." |
-| `riddle` | "Oops, dropped a note in the snow. Definitely not a clue. Don't read it." |
-| `cornered` | "You'll never get me up here! …Why are there so many of you. Why are you all holding snowballs." |
-| `finale` | "FINE! COME AND GET ME! I'm not scared of a few hundred… oh no." |
-| `defeat` | "This server is TOO CHEERFUL. I give up! Take your prizes. Take your Christmas. Take your silly little bilby back!" |
-| `refuseStun` (ephemeral) | "He's digging through the snow for what he dropped. Hold fire!" |
-| `refuseCornered` (ephemeral) | "He's cornered on the roof! The elves are getting ready…" |
+| Trigger | Lines | Where |
+|---|---|---|
+| `huntStart` | "Oh, you want them back? Come and get them. Bring a coat. 🎁" · "Snowballs? SNOWBALLS? That's your plan? Go on then. Try it." | Event channel, at `start` |
+| `crit` | "OW. Right in the hat." · "My EAR. You got my EAR." · "That one had ICE in it!" | Quoted under a crit reply |
+| `idle` | "Awfully quiet in here. I could get used to this." · "Is that it? Is the snowball war over? Did I win?" · "Shh. Hear that? That's the sound of nobody saving Christmas." | Event channel, first heal of a quiet spell |
+| `blizzard` | "Who turned on the WEATHER?!" · "Too many snowballs! TOO MANY SNOWBALLS!" | Event channel, natural blizzard |
+| `rally` | "{elf} rang the sleigh bells and now EVERYONE'S throwing. Rude." | Event channel, elf rally |
+| `heistStart` | "Ooh, what a festive little channel {channel} is. Nobody's using all this cheer, right?" · "Don't mind me, just borrowing some tinsel from {channel}. Forever." · "{channel} looks far too happy. Let me fix that." | Heist post |
+| `heistFoiled` | "ACK. Fine. Keep it. It was crooked anyway." · "{n} elves?! That's cheating!" | Foiled heist |
+| `heistFailed` | "Too slow! It's mine now. I'm going to put it in my cave and NOT decorate it." · "Hah! Snoozers are losers, {channel}." | Failed heist |
+| `topicStolen` | "Nice channel topic. Mine now." | The robbed channel |
+| `cheer` | "{user} gave {target} a mug of hot cocoa. Disgusting. Wholesome. Disgusting." · "{user} handed {target} some hot cocoa. Ugh, the FRIENDSHIP in here." | Quoted under a cheer |
+| `stun66` | "ARGHHH! You knocked it right out of my sack! I DROPPED THE PRIZE WINNER!" | Event and small updates |
+| `stun33` | "NOT AGAIN! Stop hitting the SACK! There goes the POEM CONTEST WINNER!" | Event and small updates |
+| `vote:footprints` | "Footprints? You'll never follow my footprints. I'm extremely light on my feet." | Event, after the vote |
+| `vote:trap` | "A cookie trap? Please. I'm far too clever for a… are those choc chip?" | Event, after the vote |
+| `vote:wake` | "Everyone's AWAKE?! It's the middle of the night!" | Event, after the vote |
+| `vote:sneak` | "Why is it so quiet? I don't like it when it's quiet." | Event, after the vote |
+| `riddle` | "Oops, dropped a note in the snow. Definitely not a clue. Don't read it." | Riddle post |
+| `cornered` | "You'll never get me up here! …Why are there so many of you. Why are you all holding snowballs." | Event and small updates |
+| `finale` | "FINE! COME AND GET ME! I'm not scared of a few hundred… oh no." | Event and small updates |
+| `defeat` | "This server is TOO CHEERFUL. I give up! Take your prizes. Take your Christmas. Take your silly little bilby back!" | Event and small updates |
+| `refuseStun` | "He's digging through the snow for what he dropped. Hold fire!" | Private refusal |
+| `refuseCornered` | "He's cornered on the roof! The elves are getting ready…" | Private refusal |
 
-## 10. Riddle bank (fallback for the footprints act)
+## 11. Riddle bank
 
 | Riddle | Accepted answers |
 |---|---|
 | The more of me you make, the more you leave behind in the snow. | footprint, footstep, track |
-| I'm hung up with care but I've only got one foot. | stocking |
+| I'm hung up with care but I've only got one foot. | stocking, christmas stocking |
 | I've got needles but I never sew, and lights but I'm never switched on at the wall. | christmas tree, tree |
-| You pull me at dinner, I go bang, and there's a paper crown inside. | cracker, christmas cracker, bon bon |
-| I fall from the sky without getting hurt. Six points, and no two of us are the same. | snowflake |
-| Coal for eyes, a carrot for a nose, and I'm gone as soon as the sun comes out. | snowman |
-| I've got a very long list and a very short deadline, and I only work one night a year. | santa, santa claus, father christmas |
+| You pull me at dinner, I go bang, and there's a paper crown inside. | cracker, christmas cracker, bon bon, bonbon |
+| I fall from the sky without getting hurt. Six points, and no two of us are the same. | snowflake, snow flake |
+| Coal for eyes, a carrot for a nose, and I'm gone as soon as the sun comes out. | snowman, snow man |
+| I've got a very long list and a very short deadline, and I only work one night a year. | santa, santa claus, father christmas, saint nick |
 
 ---
 
-## 11. Open questions
+## 12. Still open
 
-1. When does the hunt open? The target is 19:00 EST, about 5 hours after the takeover, so it can be built and rehearsed.
-2. When are the 66% beat, the 33% beat and the finale (the day 12 announcement)? These set the pacing, and staff can change them later with `/grinchstaff waypoints`.
-3. Should card delivery wait until the Grinch is defeated?
+1. The three waypoint times (1.4).
+2. The hunt opening time. The target is 19:00 EST.
+3. When to put the code live. The plan is right after the 2pm takeover.
