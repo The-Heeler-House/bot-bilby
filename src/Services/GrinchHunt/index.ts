@@ -37,6 +37,7 @@ import { RIDDLES, isCorrect, line } from "./lines";
 export const GRINCH = {
     eventChannelId: config.get<string>("grinch.eventChannelId"),
     updatesChannelId: config.get<string>("grinch.updatesChannelId"),
+    participantRoleId: config.has("grinch.participantRoleId") ? config.get<string>("grinch.participantRoleId") : null,
     boardChannelId: config.has("grinch.boardChannelId") ? config.get<string>("grinch.boardChannelId") : config.get<string>("grinch.eventChannelId"),
     heistChannelIds: config.get<string[]>("grinch.heistChannelIds"),
     takeoverAt: new Date(config.get<string>("grinch.takeoverAt")),
@@ -674,7 +675,7 @@ export default class GrinchHuntService {
             const finalBlow = wasFinale && (ev.status as GrinchStatus) === "defeated";
 
             await this.players.updateOne({ userId }, {
-                $set: { name, lastThrowAt: new Date(), cocoa: false },
+                $set: { name, lastThrowAt: new Date(), cocoa: false, participated: true },
                 $inc: { points: base, throws: 1, crits: crit ? 1 : 0 },
                 $setOnInsert: { heistsFoiled: 0, riddlesSolved: 0, cheered: [], votes: [], riddleRetryAt: {} },
             }, { upsert: true });
@@ -790,6 +791,7 @@ export default class GrinchHuntService {
             if (!this.canPlay(userId, member)) return { content: "The hunt hasn't opened to everyone yet!", ephemeral: true };
             if (heist.rescuers.includes(userId)) return { content: "You've already grabbed his tail! Get more elves!", ephemeral: true };
             heist.rescuers.push(userId);
+            await this.markParticipant(userId, member?.displayName ?? userId);
             if (heist.rescuers.length >= heist.needed) {
                 return { content: this.resolveHeist(true), update: true, done: true };
             }
@@ -887,7 +889,7 @@ export default class GrinchHuntService {
             if (vote.ballots[userId]) return { content: "You've already voted, elf!", ephemeral: true };
             vote.ballots[userId] = option;
             await this.players.updateOne({ userId }, {
-                $inc: { points: 25 }, $push: { votes: `${vote.beat}:${option}` },
+                $set: { participated: true }, $inc: { points: 25 }, $push: { votes: `${vote.beat}:${option}` },
                 $setOnInsert: { name: userId, throws: 0, crits: 0, heistsFoiled: 0, riddlesSolved: 0, cocoa: false, cheered: [], riddleRetryAt: {} },
             }, { upsert: true });
             if (vote.messageId) this.channel(vote.channelId).then(c => c.messages.edit(vote.messageId, this.voteMessage())).catch(() => null);
@@ -955,7 +957,7 @@ export default class GrinchHuntService {
             const riddle = ev.riddles.find(r => r.n === n);
             if (!isCorrect(answer, riddle.answers)) {
                 await this.players.updateOne({ userId }, {
-                    $set: { name, [`riddleRetryAt.${n}`]: new Date(Date.now() + TUNING.riddleRetrySec * 1000) },
+                    $set: { name, participated: true, [`riddleRetryAt.${n}`]: new Date(Date.now() + TUNING.riddleRetrySec * 1000) },
                     $setOnInsert: { points: 0, throws: 0, crits: 0, heistsFoiled: 0, riddlesSolved: 0, cocoa: false, cheered: [], votes: [] },
                 }, { upsert: true });
                 return { content: `Not quite… those footprints go somewhere else. Try again in ${TUNING.riddleRetrySec} seconds.`, ephemeral: true };
@@ -966,7 +968,7 @@ export default class GrinchHuntService {
             const dealt = early ? this.damage(Math.round(TUNING.riddleHit * ev.maxHp), userId) : 0;
             const points = early ? 200 : 50;
             await this.players.updateOne({ userId }, {
-                $set: { name }, $inc: { points, riddlesSolved: 1 },
+                $set: { name, participated: true }, $inc: { points, riddlesSolved: 1 },
                 $setOnInsert: { throws: 0, crits: 0, heistsFoiled: 0, cocoa: false, cheered: [], votes: [], riddleRetryAt: {} },
             }, { upsert: true });
             this.channel(riddle.channelId).then(c => c.messages.edit(riddle.messageId, this.riddleMessage(n, riddle.question, riddle.solvers.length))).catch(() => null);
@@ -998,7 +1000,7 @@ export default class GrinchHuntService {
                 $setOnInsert: { points: 0, throws: 0, crits: 0, heistsFoiled: 0, riddlesSolved: 0, cheered: [], votes: [], riddleRetryAt: {} },
             }, { upsert: true });
             await this.players.updateOne({ userId: giverId }, {
-                $set: { cheerDay: day, name: giverName }, $inc: { points: 25 }, $push: { cheered: target.id },
+                $set: { cheerDay: day, name: giverName, participated: true }, $inc: { points: 25 }, $push: { cheered: target.id },
                 $setOnInsert: { throws: 0, crits: 0, heistsFoiled: 0, riddlesSolved: 0, cocoa: false, votes: [], riddleRetryAt: {} },
             }, { upsert: true });
             ev.stats.cheers++;
@@ -1050,7 +1052,7 @@ export default class GrinchHuntService {
 
         const publicText = [
             "🎄 **The Grinch Hunt: results**",
-            s ? `❄️ ${s.throws.toLocaleString("en-US")} snowballs · 💥 ${s.crits} criticals · 🌨️ ${s.blizzards} blizzards · 🛑 ${s.heistsFoiled} heists stopped (${s.heistsFailed} lost) · 👣 ${s.riddlesSolved} riddles solved · ☕ ${s.cheers} mugs of cocoa · 🧝 ${all.length} elves` : null,
+            s ? `❄️ ${s.throws.toLocaleString("en-US")} snowballs · 💥 ${s.crits} criticals · 🌨️ ${s.blizzards} blizzards · 🛑 ${s.heistsFoiled} heists stopped (${s.heistsFailed} lost) · 👣 ${s.riddlesSolved} riddles solved · ☕ ${s.cheers} mugs of cocoa · 🧝 ${all.filter(p => p.participated).length} elves` : null,
             ev?.finalBlowBy ? `⚔️ **Final Blow:** <@${ev.finalBlowBy}>` : null,
             hero ? `🛑 **Heist Hero:** <@${hero.userId}> with ${hero.heistsFoiled} heists stopped` : null,
             top10.length ? `🏆 **Christmas Saviours (top 10):**\n${top10.map((p, i) => `${i + 1}. ${fmt(p)}`).join("\n")}` : null,
@@ -1063,6 +1065,44 @@ export default class GrinchHuntService {
             `Heist Hero: ${hero ? `${hero.name} \`${hero.userId}\`` : "none"}`,
         ].join("\n");
         return { staff: staffText, public: publicText };
+    }
+
+    private markParticipant(userId: string, name: string) {
+        return this.players.updateOne({ userId }, {
+            $set: { participated: true },
+            $setOnInsert: { name, points: 0, throws: 0, crits: 0, heistsFoiled: 0, riddlesSolved: 0, cocoa: false, cheered: [], votes: [], riddleRetryAt: {} },
+        }, { upsert: true }).catch(error => logger.error("Grinch Hunt: couldn't record a participant.\n", error));
+    }
+
+    /**
+     * Everyone who did anything: threw, pressed a heist button, voted, answered a riddle
+     * or gave cocoa. Getting cocoa from someone else doesn't count on its own.
+     */
+    public participants() {
+        return this.players.find({ participated: true }).sort({ points: -1 }).toArray();
+    }
+
+    /** Gives the participant role to every participant still in the server. Skips bots. */
+    public async giveParticipantRole(onProgress?: (done: number, total: number) => void) {
+        const roleId = GRINCH.participantRoleId;
+        if (!roleId) throw new Error("No grinch.participantRoleId in the config.");
+        const list = await this.participants();
+        const guild = await this.client.guilds.fetch(THH_SERVER_ID);
+        const result = { total: list.length, given: 0, already: 0, left: 0, failed: [] as string[] };
+        for (let i = 0; i < list.length; i += 100) {
+            const chunk = list.slice(i, i + 100);
+            const members = await guild.members.fetch({ user: chunk.map(p => p.userId) }).catch(() => null);
+            for (const p of chunk) {
+                const m = members?.get(p.userId);
+                if (!m || m.user.bot) { result.left++; continue; }
+                if (m.roles.cache.has(roleId)) { result.already++; continue; }
+                await m.roles.add(roleId, "Grinch Hunt participant")
+                    .then(() => { result.given++; })
+                    .catch(() => { result.failed.push(p.userId); });
+            }
+            onProgress?.(Math.min(i + 100, list.length), list.length);
+        }
+        return result;
     }
 
     public status(): string {

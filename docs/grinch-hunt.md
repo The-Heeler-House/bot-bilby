@@ -337,7 +337,25 @@ pacing    = clamp(pacing, 0.5, finale or past the target time ? 5 : 2.5)
 
 The leaderboard (`/grinch leaderboard` or the board button) is public and shows the top 10 with points above 0.
 
-## 6. Awards (staff give the roles by hand)
+## 6. Participants and awards
+
+### 6.1 Christmas 2026 role for everyone who took part
+
+- Bilby marks a member as a **participant** the first time they:
+  - throw a snowball
+  - press a heist's Stop him! button, whether or not the heist is stopped
+  - vote
+  - answer a riddle, even wrongly
+  - give cocoa
+
+  Only receiving cocoa doesn't count.
+- **Join date doesn't matter.** Anyone who took part counts, unlike the awards.
+- **`/grinchstaff participants`** privately shows how many took part, with a CSV file (`user_id,name,points`).
+- **`/grinchstaff participants give_role:true`** gives the **Christmas 2026** role (`1583873373203730713`, `grinch.participantRoleId`) to every participant still in the server. It skips bots and people who already have the role, shows progress as it goes, and lists anyone it couldn't give the role to. It's safe to run again.
+- This needs **Manage Roles**, and Bilby's highest role must be above Christmas 2026 in the role list.
+- A `reset` wipes the participant list too, so rehearsal players never count.
+
+### 6.2 Awards (staff give the roles by hand)
 
 - **Eligible:** members still in the server, not bots, who **joined before the transform** (`grinch.takeoverAt` = `2026-12-24T18:30:00Z`, 1:30pm EST).
 - **Christmas Saviour:** the top 10 eligible players by points.
@@ -372,7 +390,8 @@ It's hidden from members by default (Manage Messages), and also checks for the s
 | `hp` | `action` (set/damage/heal), `amount` | Changes his health by hand, clamped to the current floor and ceiling. Landing on the floor triggers the beat. |
 | `finale` | | Cornered only. Opens the last stand. |
 | `defeat` | | Forces the defeat. |
-| `results` | `public` (yes/no) | Section 6. |
+| `results` | `public` (yes/no) | Section 6.2. |
+| `participants` | `give_role` (yes/no) | The participant list as a CSV; with `give_role`, hands out the Christmas 2026 role (6.1). |
 | `reset` | | Only on a rehearsal, or before or after the real hunt. Puts back everything stolen, deletes the board, wipes all players and stats, and keeps the waypoint times. |
 
 ### 7.2 Member commands
@@ -406,7 +425,8 @@ These are in `DEFAULT_TUNING` in `src/Services/GrinchHunt/index.ts`. Any of them
 - **Event channel and small updates:** View, Send Messages, Embed Links, Read Message History.
 - **Board channel:** View, Send Messages, Embed Links, Read Message History, and **Manage Channels** for the live name and topic.
 - **Raid channels:** View, Send Messages, Read Message History, and **Manage Channels** for stealing emoji and topics.
-- **Not needed:** Manage Roles, because awards are by hand, and the Message Content intent, because nothing reads what people write.
+- **Server-wide:** **Manage Roles**, with Bilby's role above Christmas 2026, only for `participants give_role:true` at the end.
+- **Not needed:** the Message Content intent, because nothing reads what people write.
 
 ---
 
@@ -473,13 +493,14 @@ They're fixed IDs handled by one global InteractionCreate event, so old messages
     "updatesChannelId": "1582034503017304274",
     "heistChannelIds": ["962936076404686859", "1585704455989362889", "961057412465438822", "1012812013795295233", "1448942142306258975"],
     "takeoverAt": "2026-12-24T18:30:00Z",
-    "holdCardsUntilDefeat": true
+    "holdCardsUntilDefeat": true,
+    "participantRoleId": "1583873373203730713"
 }
 ```
 
 ### 8.5 Testing
 
-A fake-client run of the whole fight passes **58 checks**:
+A fake-client run of the whole fight passes **60 checks**:
 - **Getting started:** nobody plays before the start; the board posts in the board channel; the board channel's name and topic update and are restored on reset; throws are public and show his health; cooldowns; My stats.
 - **Throws and blizzards:** points equal the raw roll; a blizzard at 8 throwers.
 - **Cheer:** one mug a day, none to yourself, and a guaranteed crit.
@@ -489,7 +510,7 @@ A fake-client run of the whole fight passes **58 checks**:
 - **Riddles:** an automatic riddle; wrong answers and the retry wait; a normalised right answer; healing capped at 66%.
 - **Later beats:** the 33% stun and its automatic carry-on into act 3 sneak; cornered; cards held, then released.
 - **Ending:** the finale and the Final Blow; everything stolen restored.
-- **Afterwards:** results eligibility; reset; rehearsal (staff only, no card hold, real start blocked); the board renders; time parsing.
+- **Afterwards:** participants tracked (cocoa alone doesn't count); results eligibility; reset; rehearsal (staff only, no card hold, real start blocked); the board renders; time parsing.
 
 It hasn't been run in real Discord yet. A rehearsal (`start rehearsal:true`, then `reset`) is the first real check, but it posts in the real event channel, so only do it while members can't see that channel.
 
@@ -499,7 +520,7 @@ It hasn't been run in real Discord yet. A rehearsal (`start rehearsal:true`, the
 
 - An inside elf or clues: Bilby himself is the Grinch.
 - A webhook persona.
-- Automatic role awards.
+- Automatic award roles. Staff give those by hand; only the participant role is handed out by command.
 - Staff pings: staff watch the event channel.
 - Pinning the board: it has its own channel.
 - Reading or scoring chat messages.
@@ -552,4 +573,5 @@ One line per trigger is picked at random. `{channel}`, `{user}`, `{target}`, `{e
 ## 12. Still open
 
 1. The three waypoint times (1.4). Set them before or right after `start` at 14:00.
-2. Put the code live before the ~13:30 transform.
+2. Before the end, give Bilby Manage Roles with his role above Christmas 2026.
+3. Put the code live before the ~13:30 transform.

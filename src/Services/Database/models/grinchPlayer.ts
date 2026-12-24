@@ -17,4 +17,6 @@ export default interface GrinchPlayer {
     cheered: Snowflake[];
     votes: string[];
     riddleRetryAt: Record<string, Date>;
+    /** Did anything in the hunt (not just received cocoa). Gets the participant role. */
+    participated?: boolean;
 }

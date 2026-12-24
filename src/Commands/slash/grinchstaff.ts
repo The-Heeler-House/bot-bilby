@@ -1,4 +1,5 @@
 import {
+    AttachmentBuilder,
     CacheType,
     ChannelType,
     ChatInputCommandInteraction,
@@ -84,6 +85,8 @@ export default class GrinchStaffCommand extends SlashCommand {
         .addSubcommand(s => s.setName("defeat").setDescription("End the fight now (emergency)"))
         .addSubcommand(s => s.setName("results").setDescription("Award winners, or the public summary")
             .addBooleanOption(o => o.setName("public").setDescription("Post the public summary in the event channel")))
+        .addSubcommand(s => s.setName("participants").setDescription("Everyone who took part, as a file. Optionally give them the Christmas 2026 role")
+            .addBooleanOption(o => o.setName("give_role").setDescription("Give every participant the Christmas 2026 role now")))
         .addSubcommand(s => s.setName("reset").setDescription("Wipe a rehearsal (or a finished hunt)"))
         // Hidden from regular members; the staff check below is the real gate.
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)) as SlashCommandBuilder;
@@ -149,6 +152,25 @@ export default class GrinchStaffCommand extends SlashCommand {
                 return void await done(await grinch.setWaypoints(times));
             }
             case "hp": return void await done(await grinch.adjustHp(o.getString("action", true) as "set" | "damage" | "heal", o.getInteger("amount", true)));
+            case "participants": {
+                const list = await grinch.participants();
+                const file = new AttachmentBuilder(Buffer.from(
+                    ["user_id,name,points", ...list.map(p => `${p.userId},"${String(p.name).replace(/"/g, "'")}",${p.points}`)].join("\n")), { name: "grinch-participants.csv" });
+                const summary = `🧝 **${list.length}** people took part (threw, stopped a heist, voted, answered a riddle or gave cocoa).`;
+                if (!o.getBoolean("give_role")) {
+                    return void await interaction.editReply({ content: summary + "\nRun again with `give_role:true` to hand out the Christmas 2026 role.", files: [file] });
+                }
+                await interaction.editReply({ content: `${summary}\n⏳ Giving out the role…`, files: [file] });
+                const r = await grinch.giveParticipantRole((n, total) => {
+                    interaction.editReply({ content: `${summary}\n⏳ Giving out the role… ${n} of ${total} checked` }).catch(() => null);
+                }).catch(error => ({ error: String(error?.message ?? error) }));
+                if ("error" in r) return void await done(`${summary}\n❌ ${r.error}`);
+                return void await done([
+                    summary,
+                    `✅ Role given to **${r.given}** · already had it **${r.already}** · left the server **${r.left}**`,
+                    r.failed.length ? `❌ Couldn't give it to ${r.failed.length} (does Bilby have Manage Roles, and is his role above it?): ${r.failed.slice(0, 30).map(id => `\`${id}\``).join(" ")}` : null,
+                ].filter(Boolean).join("\n"));
+            }
             case "results": {
                 const results = await grinch.results();
                 if (o.getBoolean("public")) {
