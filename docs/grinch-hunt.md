@@ -25,7 +25,7 @@ Temporary feature: delete it after the event, along with the card exchange. File
 | Act 3 (33% to 1%) | The rooftops: heists come twice as often. 🔔 Wake the whole house or 🤫 sneak up quietly, whichever won. | Everyone |
 | **Cornered** (1%) | He's stuck at 1% and snowballs are refused. He waits there as long as needed. | Bot |
 | **Finale** (day 12 announcement time) | `/grinchstaff finale` opens a roughly 10 minute last stand. Whoever deals the last hit gets the **Final Blow**, he flees, and everything stolen is put back. Staff then post the **day 12 Christmas Day announcement**. | Staff, then everyone |
-| After | The Christmas cards go out (1.5). `/grinchstaff results` lists the winners for staff to give roles by hand, and `results public:true` posts the summary. `bilby, set character Santa Bilby` (freed in time for Christmas) or `Bot Bilby` turns him back. | Staff |
+| After | `/grinchstaff results` lists the winners for staff to give roles by hand, and `results public:true` posts the summary. `bilby, set character Santa Bilby` (freed in time for Christmas) or `Bot Bilby` turns him back. | Staff |
 
 ### 1.2 Takeover with existing commands
 
@@ -70,7 +70,7 @@ Command: `/grinchstaff waypoints t66:22:00 t33:2026-12-25 14:00 t1:2026-12-25 21
 
 ### 1.5 Christmas cards
 
-The anonymous cards are due on 25 Dec at 12:00 UTC (07:00 EST). **While a real hunt is running, they're held back.** The Grinch stole them too. They go out within a minute of his defeat, or at 12:00 UTC as usual if he was already defeated by then. A rehearsal never holds them. `grinch.holdCardsUntilDefeat` in the config switches this off.
+The hunt doesn't touch the card exchange. Cards run on their own schedule, and staff handle them separately.
 
 ---
 
@@ -300,7 +300,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
   - The floor is gone.
   - Pacing targets **0 health 10 minutes later**, unsmoothed and capped at ×5.
   - No heists or riddles in the finale.
-- **The Final Blow** goes to whoever's snowball takes him to 0. Bilby posts "🎄 **CHRISTMAS IS SAVED!** @user landed the **Final Blow**!" and the defeat line, then puts back everything stolen and releases the cards.
+- **The Final Blow** goes to whoever's snowball takes him to 0. Bilby posts "🎄 **CHRISTMAS IS SAVED!** @user landed the **Final Blow**!" and the defeat line and puts back everything stolen.
 - `/grinchstaff defeat` forces it at any point, with no Final Blow.
 
 ---
@@ -378,7 +378,7 @@ It's hidden from members by default (Manage Messages), and also checks for the s
 
 | Subcommand | Options | Effect |
 |---|---|---|
-| `start` | `rehearsal` (yes/no) | Posts his opening line (event channel) and the board (board channel), renames the board channel, and schedules the first heist. With rehearsal, only staff can play and the cards aren't held. You can't start for real while a rehearsal is running: `reset` it first. |
+| `start` | `rehearsal` (yes/no) | Posts his opening line (event channel) and the board (board channel), renames the board channel, and schedules the first heist. With rehearsal, only staff can play. You can't start for real while a rehearsal is running: `reset` it first. |
 | `check` | | Read-only: checks Bilby's permissions in every hunt channel and for the participant role, and lists anything missing. |
 | `status` | | Status, act, health, pacing, waypoints, modifiers, the next heist, the theft count, the stun or vote timer, and stats. |
 | `pause` / `resume` | | Pause stops throws, new heists, healing and the tick. End times keep counting in real time, so a vote, stun or heist that ran out during the pause is resolved on the first tick after resuming. Resuming resets the quiet-server timer and reschedules an overdue heist. |
@@ -441,13 +441,12 @@ These are in `DEFAULT_TUNING` in `src/Services/GrinchHunt/index.ts`. Any of them
 config/default.json                           "grinch" section (8.4)
 src/Services/GrinchHunt/index.ts              GrinchHuntService: state, queue, tick, pacing, board, snowballs,
                                               blizzards, heists, theft, votes, riddles, cheer, results, staff
-                                              actions; cardsHeldByGrinch()
+                                              actions
 src/Services/GrinchHunt/lines.ts              line bank, riddle bank, answer normalisation
 src/Services/Database/models/grinchEvent.ts   event document type
 src/Services/Database/models/grinchPlayer.ts  player document type
 src/Services/Database/index.ts                registers grinchEvent and grinchPlayers (unique index on userId)
 src/Services/index.ts                         services.grinch
-src/Services/Christmas/index.ts               holds the cards while the hunt runs
 src/Commands/slash/snowball.ts                /snowball
 src/Commands/slash/cheer.ts                   /cheer
 src/Commands/slash/grinch.ts                  /grinch leaderboard | help
@@ -496,14 +495,13 @@ They're fixed IDs handled by one global InteractionCreate event, so old messages
     "updatesChannelId": "1582034503017304274",
     "heistChannelIds": ["962936076404686859", "1585704455989362889", "961057412465438822", "1012812013795295233", "1448942142306258975"],
     "takeoverAt": "2026-12-24T18:30:00Z",
-    "holdCardsUntilDefeat": true,
     "participantRoleId": "1583873373203730713"
 }
 ```
 
 ### 8.5 Testing
 
-A fake-client run of the whole fight passes **60 checks**:
+A fake-client run of the whole fight passes **57 checks**:
 - **Getting started:** nobody plays before the start; the board posts in the board channel; the board channel's name and topic update and are restored on reset; throws are public and show his health; cooldowns; My stats.
 - **Throws and blizzards:** points equal the raw roll; a blizzard at 8 throwers.
 - **Cheer:** one mug a day, none to yourself, and a guaranteed crit.
@@ -511,9 +509,9 @@ A fake-client run of the whole fight passes **60 checks**:
 - **Pacing:** stays within its clamps.
 - **Beats and votes:** the 66% stun; throws refused while stunned; double votes refused; `continue` waits for the vote; the footprints act.
 - **Riddles:** an automatic riddle; wrong answers and the retry wait; a normalised right answer; healing capped at 66%.
-- **Later beats:** the 33% stun and its automatic carry-on into act 3 sneak; cornered; cards held, then released.
+- **Later beats:** the 33% stun and its automatic carry-on into act 3 sneak; cornered.
 - **Ending:** the finale and the Final Blow; everything stolen restored.
-- **Afterwards:** participants tracked (cocoa alone doesn't count); results eligibility; reset; rehearsal (staff only, no card hold, real start blocked); the board renders; time parsing.
+- **Afterwards:** participants tracked (cocoa alone doesn't count); results eligibility; reset; rehearsal (staff only, real start blocked); the board renders; time parsing.
 
 It hasn't been run in real Discord yet. A rehearsal (`start rehearsal:true`, then `reset`) is the first real check, but it posts in the real event channel, so only do it while members can't see that channel.
 

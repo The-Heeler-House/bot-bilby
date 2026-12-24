@@ -42,7 +42,6 @@ export const GRINCH = {
     boardChannelId: config.has("grinch.boardChannelId") ? config.get<string>("grinch.boardChannelId") : config.get<string>("grinch.eventChannelId"),
     heistChannelIds: config.get<string[]>("grinch.heistChannelIds"),
     takeoverAt: new Date(config.get<string>("grinch.takeoverAt")),
-    holdCardsUntilDefeat: config.get<boolean>("grinch.holdCardsUntilDefeat"),
 };
 
 const DEFAULT_TUNING = {
@@ -1316,8 +1315,3 @@ export default class GrinchHuntService {
 }
 
 /** Christmas cards wait while a real hunt is still going (the Grinch stole them too). */
-export async function cardsHeldByGrinch(database: DatabaseService): Promise<boolean> {
-    if (!GRINCH.holdCardsUntilDefeat) return false;
-    const ev = await database.collections.grinchEvent?.findOne({ _id: "event" });
-    return !!ev && !ev.testMode && RUNNING.includes(ev.status);
-}
