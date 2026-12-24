@@ -24,6 +24,7 @@ import {
     SnowflakeUtil,
     TextChannel,
     escapeMarkdown,
+    PermissionFlagsBits,
 } from "discord.js";
 import DatabaseService from "../Database";
 import GrinchEvent, { GrinchBeat, GrinchStatus } from "../Database/models/grinchEvent";
@@ -45,7 +46,7 @@ export const GRINCH = {
 };
 
 const DEFAULT_TUNING = {
-    maxHp: 50000, dmgMin: 80, dmgMax: 120, critChance: 0.1, critMult: 3, cooldownMin: 10,
+    maxHp: 500000, /* sized for ~17k members over a ~32 hour hunt */ dmgMin: 80, dmgMax: 120, critChance: 0.1, critMult: 3, cooldownMin: 10,
     blizzardThrowers: 8, blizzardWindowMin: 3, blizzardMin: 5, blizzardGapMin: 30, rallyGapMin: 60,
     heistEveryMin: [60, 120], heistEveryAct3Min: [30, 60], heistNeeded: 5, heistNeededAct3: 7,
     heistWindowSec: 90, heistActiveMin: 10, heistHit: 0.03, heistHeal: 0.02, cosmeticTheft: true,
@@ -54,7 +55,8 @@ const DEFAULT_TUNING = {
     idleMin: 20, regen: 0.005, regenEveryMin: 10,
     stunMaxMin: 30, voteMin: 15, finaleMin: 10,
     riddleHit: 0.005, riddleFirstN: 10, riddleRetrySec: 30, autoRiddles: 3,
-    pacingMin: 0.5, pacingMax: 2.5, pacingLate: 5,
+    // The hunt runs ~32 hours, so a busy server needs slowing right down (×0.02 = 50× slower).
+    pacingMin: 0.02, pacingMax: 2.5, pacingLate: 5,
 };
 export const TUNING: typeof DEFAULT_TUNING = config.has("grinch.tuning")
     ? { ...DEFAULT_TUNING, ...config.get<Partial<typeof DEFAULT_TUNING>>("grinch.tuning") }
@@ -256,7 +258,10 @@ export default class GrinchHuntService {
     private heal(fraction: number): number {
         const ev = this.ev;
         const before = ev.hp;
-        ev.hp = Math.min(this.ceilingHp(), Math.round(ev.hp + (fraction * ev.maxHp) / Math.max(ev.pacing, 1)));
+        // Heals follow the same tempo as damage when he's slowed down (pacing < 1), and are
+        // softened when the server is struggling (pacing > 1), so they never undo hours of play.
+        const scale = ev.pacing < 1 ? ev.pacing : 1 / ev.pacing;
+        ev.hp = Math.min(this.ceilingHp(), Math.round(ev.hp + fraction * ev.maxHp * scale));
         this.dirty();
         return ev.hp - before;
     }
@@ -1103,6 +1108,43 @@ export default class GrinchHuntService {
             onProgress?.(Math.min(i + 100, list.length), list.length);
         }
         return result;
+    }
+
+    /** Read-only: does Bilby have every permission the hunt needs? */
+    public async checkPermissions(): Promise<string> {
+        const F = PermissionFlagsBits;
+        const guild = await this.client.guilds.fetch(THH_SERVER_ID);
+        const me = await guild.members.fetchMe();
+        const name = (flag: bigint) => Object.entries(F).find(([, v]) => v === flag)?.[0] ?? String(flag);
+        const basic = [F.ViewChannel, F.SendMessages, F.EmbedLinks, F.ReadMessageHistory];
+        const wanted: [string, string, bigint[], string][] = [
+            ["Event", GRINCH.eventChannelId, basic, ""],
+            ["Board", GRINCH.boardChannelId, [...basic, F.ManageChannels], "Manage Channels: live name and topic"],
+            ["Updates", GRINCH.updatesChannelId, basic, ""],
+            ...GRINCH.heistChannelIds.map((id): [string, string, bigint[], string] =>
+                ["Raid", id, [F.ViewChannel, F.SendMessages, F.ReadMessageHistory, F.ManageChannels], "Manage Channels: stealing emoji and topics"]),
+        ];
+        const lines: string[] = [];
+        let ok = true;
+        for (const [label, id, flags, why] of wanted) {
+            const channel = await guild.channels.fetch(id).catch(() => null);
+            if (!channel) { ok = false; lines.push(`❌ ${label} \`${id}\`: Bilby can't find this channel`); continue; }
+            const perms = me.permissionsIn(channel);
+            const missing = flags.filter(f => !perms.has(f));
+            if (missing.length) ok = false;
+            let extra = "";
+            if (label === "Board" && channel.permissionsFor(guild.roles.everyone)?.has(F.SendMessages)) extra = " · ⚠️ members can still send messages here";
+            lines.push(`${missing.length ? "❌" : "✅"} ${label} <#${id}>${missing.length ? `: missing ${missing.map(name).join(", ")}${why && missing.includes(F.ManageChannels) ? ` (${why})` : ""}` : ""}${extra}`);
+        }
+        if (GRINCH.participantRoleId) {
+            const role = await guild.roles.fetch(GRINCH.participantRoleId).catch(() => null);
+            const canManage = me.permissions.has(F.ManageRoles);
+            const above = role && me.roles.highest.comparePositionTo(role) > 0;
+            if (!role || !canManage || !above) ok = false;
+            lines.push(!role ? `❌ Participant role \`${GRINCH.participantRoleId}\` not found`
+                : `${canManage && above ? "✅" : "❌"} Participant role ${role.name}${!canManage ? ": missing Manage Roles" : ""}${!above ? ": Bilby's role must be above it" : ""}`);
+        }
+        return `${ok ? "✅ **Bilby has everything he needs.**" : "⚠️ **Some permissions are missing.**"}\n${lines.join("\n")}`;
     }
 
     public status(): string {

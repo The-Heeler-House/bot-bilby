@@ -60,11 +60,13 @@ Pacing aims for staff-set times (section 4), set with `/grinchstaff waypoints` a
 
 | Waypoint | Moment | Time |
 |---|---|---|
-| `t66` | Icon contest beat | not yet set |
-| `t33` | Poem contest beat | not yet set |
-| `t1` | Cornered, shortly before the day 12 announcement | not yet set |
+| `t66` | Icon contest beat | Dec 24, 22:00 EST (planned) |
+| `t33` | Poem contest beat | Dec 25, 14:00 EST (planned) |
+| `t1` | Cornered, shortly before the day 12 announcement | Dec 25, ~21:30 EST, then the finale at 22:00 |
 
-Example: `/grinchstaff waypoints t66:21:00 t33:2026-12-25 09:00 t1:2026-12-25 11:30`. If they're never set, pacing stays at ×1, so he falls only as fast as the server hits him.
+Command: `/grinchstaff waypoints t66:22:00 t33:2026-12-25 14:00 t1:2026-12-25 21:30`. Any of them can be moved later, and pacing re-aims within a couple of minutes.
+
+**Sizing:** 500,000 health and a pacing range of ×0.02 to ×2.5 were picked with a 32-hour simulation of the real schedule. With 12, 40, 120 or about 1,500 elves active at peak, every milestone landed within 5 minutes of its time. With only about 30 at peak he falls behind: the 66% beat came 13 minutes late, and the 33% about 3 hours late. If they're never set, pacing stays at ×1, so he falls only as fast as the server hits him.
 
 ### 1.5 Christmas cards
 
@@ -119,7 +121,7 @@ The board is a single message, the only thing in the read-only board channel, ed
 [red embed; light blue in a blizzard; green once he's defeated]
 🦹 The Grinch is 61% grumpy
 `████████████░░░░░░░░`
-**30,512** / 50,000 grump left
+**30,512** / 500,000 grump left
 
 **Act 2 · 👣 Follow the footprints**          (status line, see below)
 Throw in #event with /snowball or the button below.
@@ -204,7 +206,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
   > [🛑 Stop him!]
 - **Needed:** **5** different people within **90 seconds**. It's 7 in act 3, 2 fewer under the cookie trap, and never fewer than 2. Each press updates the counter. Pressing twice is refused privately.
 - **Foiled** the moment the last elf presses:
-  - He takes 3% of 50,000 × pacing, doubled under the cookie trap. This only happens while he's live or in the finale.
+  - He takes 3% of 500,000 × pacing, doubled under the cookie trap. This only happens while he's live or in the finale.
   - Every rescuer gets **+150** and a heist credit.
   - The oldest theft is put back.
   - The post becomes "✅ **HEIST FOILED!** @… stopped him! (+150 each, −N grump)" with a foiled line.
@@ -261,7 +263,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
   The button opens a one-line answer box.
 - **Checking:** answers are lowercased, accents and punctuation are removed, a leading a/an/the is dropped, and a trailing "s" is trimmed. "The Snowflakes!" matches `snowflake`.
 - **Wrong:** private "Not quite…", and that person waits 30 seconds before trying that riddle again.
-- **Right:** among the first **10** solvers, each deals 0.5% of 50,000 × pacing and scores **+200**. Later solvers get **+50** and do no damage. It's announced publicly, without the answer: "👣 **name** followed the footprints on note #n! Ambush! −N grump (+200)".
+- **Right:** among the first **10** solvers, each deals 0.5% of 500,000 × pacing and scores **+200**. Later solvers get **+50** and do no damage. It's announced publicly, without the answer: "👣 **name** followed the footprints on note #n! Ambush! −N grump (+200)".
 - A riddle belongs to the act it was posted in. It closes when that act ends, and can't be answered while he's stunned or cornered.
 
 ### 3.9 Cheer
@@ -278,14 +280,14 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 
 | Act | He can't drop below | He can't heal above |
 |---|---|---|
-| 1 | 33,000 (66%), which triggers the 66% beat | 50,000 |
-| 2 | 16,500 (33%), which triggers the 33% beat | 33,000 |
-| 3 | 500 (1%), which triggers cornered | 16,500 |
+| 1 | 330,000 (66%), which triggers the 66% beat | 500,000 |
+| 2 | 165,000 (33%), which triggers the 33% beat | 330,000 |
+| 3 | 5,000 (1%), which triggers cornered | 165,000 |
 | Finale | 0, which is the defeat | — |
 
 - Progress is never lost: a recovered prize stays recovered.
 - **Quiet server:** while live, if nobody has thrown for **20 minutes**, he heals 0.5% every **10 minutes** (twice that under 🔔 wake). The first heal of each quiet spell posts an idle taunt. Any throw stops it.
-- **Healing and pacing:** healing is divided by pacing when pacing is above 1, so a struggling server is never pushed back harder.
+- **Healing and pacing:** when he's slowed down (pacing below 1), healing slows by the same amount, so a quiet night can't undo a day of play. When pacing is above 1, healing is divided by it, so a struggling server is never pushed back harder.
 
 ### 3.11 Cornered and finale
 
@@ -315,7 +317,7 @@ observed  = unpaced damage in the last 60 min / clamp(minutes since start, 5, 60
             nothing dealt yet → pacing unchanged
 raw       = required / observed
 pacing    = finale ? raw : 0.7 · pacing + 0.3 · raw
-pacing    = clamp(pacing, 0.5, finale or past the target time ? 5 : 2.5)
+pacing    = clamp(pacing, 0.02, finale or past the target time ? 5 : 2.5)
 ```
 
 - Unpaced damage includes snowballs, heists and riddles.
@@ -377,6 +379,7 @@ It's hidden from members by default (Manage Messages), and also checks for the s
 | Subcommand | Options | Effect |
 |---|---|---|
 | `start` | `rehearsal` (yes/no) | Posts his opening line (event channel) and the board (board channel), renames the board channel, and schedules the first heist. With rehearsal, only staff can play and the cards aren't held. You can't start for real while a rehearsal is running: `reset` it first. |
+| `check` | | Read-only: checks Bilby's permissions in every hunt channel and for the participant role, and lists anything missing. |
 | `status` | | Status, act, health, pacing, waypoints, modifiers, the next heist, the theft count, the stun or vote timer, and stats. |
 | `pause` / `resume` | | Pause stops throws, new heists, healing and the tick. End times keep counting in real time, so a vote, stun or heist that ran out during the pause is resolved on the first tick after resuming. Resuming resets the quiet-server timer and reschedules an overdue heist. |
 | `continue` | | Ends a stun: straight away if the vote is closed, otherwise as soon as it closes. |
@@ -407,7 +410,7 @@ These are in `DEFAULT_TUNING` in `src/Services/GrinchHunt/index.ts`. Any of them
 
 | Key | Default | Key | Default |
 |---|---|---|---|
-| `maxHp` | 50000 | `heistWindowSec` | 90 |
+| `maxHp` | 500000 | `heistWindowSec` | 90 |
 | `dmgMin` / `dmgMax` | 80 / 120 | `heistActiveMin` | 10 |
 | `critChance` / `critMult` | 0.1 / 3 | `heistHit` / `heistHeal` | 0.03 / 0.02 |
 | `cooldownMin` | 10 | `cosmeticTheft` | true |
@@ -418,7 +421,7 @@ These are in `DEFAULT_TUNING` in `src/Services/GrinchHunt/index.ts`. Any of them
 | `rallyGapMin` | 60 | `stunMaxMin` / `voteMin` / `finaleMin` | 30 / 15 / 10 |
 | `heistEveryMin` | [60, 120] | `riddleHit` / `riddleFirstN` | 0.005 / 10 |
 | `heistEveryAct3Min` | [30, 60] | `riddleRetrySec` / `autoRiddles` | 30 / 3 |
-| `heistNeeded` / `heistNeededAct3` | 5 / 7 | `pacingMin` / `pacingMax` / `pacingLate` | 0.5 / 2.5 / 5 |
+| `heistNeeded` / `heistNeededAct3` | 5 / 7 | `pacingMin` / `pacingMax` / `pacingLate` | 0.02 / 2.5 / 5 |
 
 ### 7.4 Permissions Bilby needs
 

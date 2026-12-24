@@ -51,6 +51,7 @@ export default class GrinchStaffCommand extends SlashCommand {
         .setDescription("STAFF: run the Grinch Hunt")
         .addSubcommand(s => s.setName("start").setDescription("Post the board and start the hunt")
             .addBooleanOption(o => o.setName("rehearsal").setDescription("Staff-only rehearsal (wipe it after with reset)")))
+        .addSubcommand(s => s.setName("check").setDescription("Check Bilby has every permission the hunt needs (changes nothing)"))
         .addSubcommand(s => s.setName("status").setDescription("Where the hunt is at (staff only)"))
         .addSubcommand(s => s.setName("pause").setDescription("Freeze everything"))
         .addSubcommand(s => s.setName("resume").setDescription("Unfreeze"))
@@ -152,6 +153,7 @@ export default class GrinchStaffCommand extends SlashCommand {
                 return void await done(await grinch.setWaypoints(times));
             }
             case "hp": return void await done(await grinch.adjustHp(o.getString("action", true) as "set" | "damage" | "heal", o.getInteger("amount", true)));
+            case "check": return void await done(await grinch.checkPermissions());
             case "participants": {
                 const list = await grinch.participants();
                 const file = new AttachmentBuilder(Buffer.from(
