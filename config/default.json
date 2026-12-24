@@ -35,6 +35,7 @@
     "serverId": "959534476520730724",
     "grinch": {
         "eventChannelId": "1585704455989362889",
+        "boardChannelId": "1585718190540071033",
         "updatesChannelId": "1582034503017304274",
         "heistChannelIds": [
             "962936076404686859",
@@ -43,7 +44,7 @@
             "1012812013795295233",
             "1448942142306258975"
         ],
-        "takeoverAt": "2026-12-24T19:00:00Z",
+        "takeoverAt": "2026-12-24T18:30:00Z",
         "holdCardsUntilDefeat": true
     }
 }

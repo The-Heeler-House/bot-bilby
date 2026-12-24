@@ -49,6 +49,8 @@ export default interface GrinchEvent {
     waypoints: GrinchWaypoint[];
     pacing: number;
     boardMessageId?: Snowflake;
+    /** The board channel's own name and topic, put back on reset. */
+    boardChannelOriginal?: { name: string; topic: string | null };
     boardPostedAt?: Date;
     messagesSinceBoard: number;
     /** Damage before pacing, last 60 minutes: drives pacing. */

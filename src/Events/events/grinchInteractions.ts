@@ -5,6 +5,7 @@ import {
 import { Services } from "../../Services";
 import BotEvent from "../BotEvent";
 import { THH_SERVER_ID } from "../../constants";
+import { GRINCH } from "../../Services/GrinchHunt";
 
 // Grinch Hunt (Christmas 2026) buttons and modals. Temporary — remove after the event.
 export default class GrinchInteractionsEvent extends BotEvent {
@@ -28,10 +29,17 @@ export default class GrinchInteractionsEvent extends BotEvent {
         }
 
         switch (kind) {
-            case "throw":
-                return void await send(await grinch.throwSnowball(interaction.user.id, name, member));
+            case "throw": {
+                const r = await grinch.throwSnowball(interaction.user.id, name, member);
+                // From the read-only board channel: the hit goes public in the event channel.
+                if (r.ephemeral || interaction.channelId === GRINCH.eventChannelId) return void await send(r);
+                await grinch.postToEventChannel(r.content);
+                return void await send({ content: `❄️ Splat! Your snowball landed. See <#${GRINCH.eventChannelId}>.`, ephemeral: true });
+            }
+            case "me":
+                return void await send({ content: await grinch.myStats(interaction.user.id), ephemeral: true });
             case "lb":
-                return void await send({ content: await grinch.leaderboard() });
+                return void await send({ content: await grinch.leaderboard(), ephemeral: true });
             case "help":
                 return void await send({ content: grinch.help(), ephemeral: true });
             case "vote":

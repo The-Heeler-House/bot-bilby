@@ -37,6 +37,7 @@ import { RIDDLES, isCorrect, line } from "./lines";
 export const GRINCH = {
     eventChannelId: config.get<string>("grinch.eventChannelId"),
     updatesChannelId: config.get<string>("grinch.updatesChannelId"),
+    boardChannelId: config.has("grinch.boardChannelId") ? config.get<string>("grinch.boardChannelId") : config.get<string>("grinch.eventChannelId"),
     heistChannelIds: config.get<string[]>("grinch.heistChannelIds"),
     takeoverAt: new Date(config.get<string>("grinch.takeoverAt")),
     holdCardsUntilDefeat: config.get<boolean>("grinch.holdCardsUntilDefeat"),
@@ -82,6 +83,11 @@ const randInt = (min: number, max: number) => Math.floor(rand(min, max + 1));
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const ts = (d: Date | number, style = "R") => `<t:${Math.floor(new Date(d).getTime() / 1000)}:${style}>`;
 const NO_PINGS = { parse: [] as never[] };
+/** A text progress bar, e.g. ▰▰▰▱▱. */
+const meter = (fraction: number, width: number, on = "█", off = "░") => {
+    const n = Math.round(clamp(fraction, 0, 1) * width);
+    return on.repeat(n) + off.repeat(width - n);
+};
 
 const RUNNING: GrinchStatus[] = ["live", "stunned", "cornered", "finale", "paused"];
 
@@ -161,7 +167,7 @@ export default class GrinchHuntService {
         this.loaded = true;
         if (this.ev && RUNNING.includes(this.ev.status)) {
             // Re-attach the board; post a fresh one if it's gone.
-            const existing = this.ev.boardMessageId && await this.eventChannel().then(c => c.messages.fetch(this.ev.boardMessageId)).catch(() => null);
+            const existing = this.ev.boardMessageId && await this.boardChannel().then(c => c.messages.fetch(this.ev.boardMessageId)).catch(() => null);
             if (!existing) await this.repostBoard();
         }
     }
@@ -186,7 +192,6 @@ export default class GrinchHuntService {
     private async channel(id: string) {
         return await this.client.channels.fetch(id) as TextChannel;
     }
-    private eventChannel() { return this.channel(GRINCH.eventChannelId); }
 
     /** Fire-and-forget post: Discord latency never holds up the queue. */
     private post(channelId: string, payload: string | MessageCreateOptions): Promise<Message | null> {
@@ -436,80 +441,115 @@ export default class GrinchHuntService {
 
     // ------------------------------------------------------------ board
 
-    public buildBoard(): Payload {
-        const ev = this.ev;
-        const pct = Math.max(0, Math.ceil((ev.hp / ev.maxHp) * 100));
-        const filled = Math.round((ev.hp / ev.maxHp) * 20);
-        const bar = "█".repeat(filled) + "░".repeat(20 - filled);
-        const now = Date.now();
+    /** Shared or separate board channel? Separate means no re-posting at the bottom. */
+    private get boardSharesEventChannel() { return GRINCH.boardChannelId === GRINCH.eventChannelId; }
+    private boardChannel() { return this.channel(GRINCH.boardChannelId); }
 
-        const statusLine = {
+    public pct() {
+        return this.ev ? Math.max(0, Math.ceil((this.ev.hp / this.ev.maxHp) * 100)) : 100;
+    }
+
+    private statusLine() {
+        const ev = this.ev;
+        return {
             setup: "Getting ready…",
-            live: ev.act === 1 ? "Act 1 · The chase"
-                : ev.act === 2 ? `Act 2 · ${ev.modifiers.act2 === "trap" ? "🍪 The cookie trap" : "👣 Follow the footprints"}`
-                    : `Act 3 · The rooftops · ${ev.modifiers.act3 === "sneak" ? "🤫 Sneaking up" : "🔔 The whole house is awake"}`,
+            live: ev.act === 1 ? "**Act 1 · The chase**"
+                : ev.act === 2 ? `**Act 2 · ${ev.modifiers.act2 === "trap" ? "🍪 The cookie trap" : "👣 Follow the footprints"}**`
+                    : `**Act 3 · The rooftops · ${ev.modifiers.act3 === "sneak" ? "🤫 Sneaking up" : "🔔 The whole house is awake"}**`,
             stunned: "😵 **Stunned!** He dropped something. Hold fire!",
             cornered: "🏠 **Cornered on the roof!** The elves are getting ready…",
             finale: "⚔️ **THE LAST STAND! THROW EVERYTHING!**",
             defeated: "🎄 **Christmas is saved!**",
-            paused: "⏸️ Paused",
+            paused: "⏸️ **Paused** by the elves",
         }[ev.status];
+    }
 
-        const recovered = ev.waypoints.map((wp, i) => wp.reachedAt || (i === 2 && ev.status === "defeated")
-            ? `✅ ${PRIZES[i]}` : `🎁 ${PRIZES[i]} (${i === 2 ? "0" : Math.round(wp.hpFraction * 100)}%)`).join(" · ");
+    public buildBoard(top: GrinchPlayer[] = []): Payload {
+        const ev = this.ev;
+        const pct = this.pct();
+        const now = Date.now();
+        const bar = meter(ev.hp / ev.maxHp, 20);
+
+        const prizes = ev.waypoints.map((wp, i) => wp.reachedAt || (i === 2 && ev.status === "defeated")
+            ? `✅ ~~${PRIZES[i]}~~ recovered!` : `🎁 ${PRIZES[i]} · at ${i === 2 ? "0" : Math.round(wp.hpFraction * 100)}%`).join("\n");
 
         const distinct = new Set(ev.recentThrowers.map(t => t.userId)).size;
         const needed = this.blizzardThreshold();
-        const blizzardLine = this.blizzardActive(now)
-            ? `🌨️ **BLIZZARD!** Double damage, half cooldowns. Ends ${ts(ev.blizzard.endsAt)}`
-            : ev.act === 3 && ev.modifiers.act3 === "sneak" ? "🤫 No blizzards while sneaking (only elf rallies)"
-                : `🌨️ Blizzard building: **${Math.min(distinct, needed)} of ${needed}** throwers in the last ${TUNING.blizzardWindowMin} min`;
+        const blizzard = this.blizzardActive(now)
+            ? `**BLIZZARD!** Double damage, half cooldowns.\nEnds ${ts(ev.blizzard.endsAt)}`
+            : ev.act === 3 && ev.modifiers.act3 === "sneak" ? "🤫 Sneaking: only elf rallies"
+                : ev.status === "live" || ev.status === "finale"
+                    ? `${meter(Math.min(distinct, needed) / needed, needed)} **${Math.min(distinct, needed)}/${needed}**\nthrowers in ${TUNING.blizzardWindowMin} min`
+                    : "Calm";
 
-        const hits = ev.recentHits.slice(-3).reverse().map(h => `${escapeMarkdown(h.name)} −${h.base}${h.crit ? " (critical!)" : ""}`).join(" · ") || "No hits yet. Be the first!";
+        const heists = [
+            ev.heist ? `**HEIST NOW in <#${ev.heist.channelId}>!** 🛑` : null,
+            `Stopped **${ev.stats.heistsFoiled}** · Lost **${ev.stats.heistsFailed}**`,
+            ev.stolen.length ? `He's holding **${ev.stolen.length}** stolen thing${ev.stolen.length === 1 ? "" : "s"}` : null,
+        ].filter(Boolean).join("\n");
+
+        const hits = ev.recentHits.slice(-5).reverse()
+            .map(h => `${h.crit ? "💥" : "❄️"} ${escapeMarkdown(h.name)} **−${h.base}** ${ts(h.at)}`).join("\n") || "No hits yet. Be the first!";
+        const medal = ["🥇", "🥈", "🥉", "4.", "5."];
+        const leaders = top.slice(0, 5).map((p, i) => `${medal[i]} ${escapeMarkdown(p.name)} · **${p.points.toLocaleString("en-US")}**`).join("\n") || "Nobody yet!";
 
         const embed = new EmbedBuilder()
-            .setColor(ev.status === "defeated" ? 0x1f8b4c : 0xc8102e)
-            .setTitle(ev.status === "defeated" ? "The Grinch has been defeated!" : `The Grinch is ${pct}% grumpy`)
+            .setColor(ev.status === "defeated" ? 0x1f8b4c : this.blizzardActive(now) ? 0x8fd3ff : 0xc8102e)
+            .setTitle(ev.status === "defeated" ? "🎄 The Grinch has been defeated!" : `🦹 The Grinch is ${pct}% grumpy`)
             .setDescription([
-                `\`${bar}\` **${ev.hp.toLocaleString("en-US")}** / ${ev.maxHp.toLocaleString("en-US")}`,
-                statusLine,
-                `**Recovered:** ${recovered}`,
-                ev.status === "live" || ev.status === "finale" ? blizzardLine : null,
-                `**Last hits:** ${hits}`,
-            ].filter(Boolean).join("\n"))
-            .setFooter({ text: `/snowball or the button · one throw every ${TUNING.cooldownMin} min · /cheer someone for a guaranteed crit` });
+                `\`${bar}\``,
+                `**${ev.hp.toLocaleString("en-US")}** / ${ev.maxHp.toLocaleString("en-US")} grump left`,
+                "",
+                this.statusLine(),
+                ev.status !== "defeated" ? `Throw in <#${GRINCH.eventChannelId}> with \`/snowball\` or the button below.` : null,
+            ].filter(v => v !== null).join("\n"))
+            .addFields(
+                { name: "🎁 The stolen prizes", value: prizes },
+                { name: "🌨️ Blizzard", value: blizzard, inline: true },
+                { name: "🛑 Heists", value: heists, inline: true },
+                { name: "❄️ Latest hits", value: hits },
+                { name: "🏆 Top elves", value: leaders },
+            )
+            .setFooter({ text: `One throw every ${TUNING.cooldownMin} min · /cheer someone for a guaranteed crit · updates live` });
 
         const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
             new ButtonBuilder().setCustomId("grinch:throw").setLabel("Throw a snowball").setEmoji("❄️").setStyle(ButtonStyle.Success).setDisabled(ev.status === "defeated"),
-            new ButtonBuilder().setCustomId("grinch:lb").setLabel("Leaderboard").setStyle(ButtonStyle.Secondary),
-            new ButtonBuilder().setCustomId("grinch:help").setLabel("How to play").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId("grinch:me").setLabel("My stats").setEmoji("📊").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId("grinch:lb").setLabel("Leaderboard").setEmoji("🏆").setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId("grinch:help").setLabel("How to play").setEmoji("❓").setStyle(ButtonStyle.Secondary),
         );
         return { embeds: [embed], components: [buttons] };
     }
 
-    /** Counts chat under the board so it can be re-posted at the bottom. */
+    private topPlayers() {
+        return this.players.find({ points: { $gt: 0 } }).sort({ points: -1 }).limit(5).toArray().catch(() => [] as GrinchPlayer[]);
+    }
+
+    /** Counts chat under the board so a shared-channel board can be re-posted at the bottom. */
     public noteEventChannelMessage(messageId: string) {
-        if (!this.ev || !this.isRunning() || messageId === this.ev.boardMessageId) return;
+        if (!this.ev || !this.isRunning() || !this.boardSharesEventChannel || messageId === this.ev.boardMessageId) return;
         this.ev.messagesSinceBoard++;
     }
 
     private async refreshBoard(now: number) {
         const ev = this.ev;
-        const buried = ev.messagesSinceBoard >= TUNING.boardRepostAfterMsgs
+        this.refreshBoardChannelName(now);
+        const buried = this.boardSharesEventChannel && ev.messagesSinceBoard >= TUNING.boardRepostAfterMsgs
             && (!ev.boardPostedAt || now - new Date(ev.boardPostedAt).getTime() >= TUNING.boardRepostMinGapMin * MIN);
         if (buried) { await this.repostBoard(); return; }
         if (!this.boardDirty || now - this.lastBoardEdit < TUNING.boardEditGapSec * 1000 || !ev.boardMessageId) return;
         this.boardDirty = false;
         this.lastBoardEdit = now;
-        const channel = await this.eventChannel();
-        await channel.messages.edit(ev.boardMessageId, this.buildBoard()).catch(() => this.repostBoard());
+        const channel = await this.boardChannel();
+        const board = this.buildBoard(await this.topPlayers());
+        await channel.messages.edit(ev.boardMessageId, board).catch(() => this.repostBoard());
     }
 
     private async repostBoard() {
         const ev = this.ev;
-        const channel = await this.eventChannel();
+        const channel = await this.boardChannel();
         const old = ev.boardMessageId;
-        const msg = await channel.send({ ...this.buildBoard(), allowedMentions: NO_PINGS });
+        const msg = await channel.send({ ...this.buildBoard(await this.topPlayers()), allowedMentions: NO_PINGS });
         ev.boardMessageId = msg.id;
         ev.boardPostedAt = new Date();
         ev.messagesSinceBoard = 0;
@@ -517,6 +557,82 @@ export default class GrinchHuntService {
         this.lastBoardEdit = Date.now();
         if (old) channel.messages.delete(old).catch(() => null);
         this.save(true);
+    }
+
+    /**
+     * The board channel's name and topic show his health at a glance, e.g.
+     * "❄️┃grinch-61┃▰▰▰▰▰▰▱▱▱▱". Discord allows 2 channel edits per 10 minutes,
+     * so this changes at most every 5.5 minutes, name and topic in one edit.
+     */
+    private boardNameFancy = true;
+    private lastNameEditAt = 0;
+    private lastNameApplied = "";
+
+    private boardChannelLook(): { name: string; topic: string } {
+        const ev = this.ev;
+        const pct = this.pct();
+        const blizzard = this.blizzardActive();
+        const emoji = { setup: "🎄", live: blizzard ? "🌨️" : "❄️", stunned: "😵", cornered: "🏠", finale: "⚔️", defeated: "🎄", paused: "⏸️" }[ev.status];
+        const word = { setup: "grinch-hunt", live: blizzard ? `blizzard-${pct}` : `grinch-${pct}`, stunned: "he-dropped-something", cornered: "cornered-at-1",
+            finale: "last-stand", defeated: "christmas-saved", paused: `paused-${pct}` }[ev.status];
+        const name = this.boardNameFancy
+            ? `${emoji}┃${word}${ev.status === "live" ? `┃${meter(ev.hp / ev.maxHp, 10, "▰", "▱")}` : ""}`
+            : `${word}`;
+        const topic = ev.status === "defeated"
+            ? "🎄 The Grinch has been defeated. Christmas is saved! Thank you, elves. 💚"
+            : `🦹 The Grinch is ${pct}% grumpy · ${this.statusLine().replace(/\*\*/g, "")} · Throw snowballs in <#${GRINCH.eventChannelId}> with /snowball`;
+        return { name: name.slice(0, 100), topic: topic.slice(0, 1024) };
+    }
+
+    private refreshBoardChannelName(now: number, force = false) {
+        if (this.boardSharesEventChannel || !this.ev) return;
+        const look = this.boardChannelLook();
+        const key = `${look.name}|${look.topic}`;
+        if (key === this.lastNameApplied) return;
+        if (!force && now - this.lastNameEditAt < 5.5 * MIN) return;
+        this.lastNameEditAt = now;
+        this.lastNameApplied = key;
+        this.boardChannel()
+            .then(c => c.edit({ name: look.name, topic: look.topic, reason: "Grinch Hunt: live board" }))
+            .catch(error => {
+                // Some symbols can be refused in channel names: fall back to plain text next time.
+                logger.warning("Grinch Hunt: couldn't rename the board channel.\n", error?.message);
+                if (this.boardNameFancy) { this.boardNameFancy = false; this.lastNameApplied = ""; this.lastNameEditAt = 0; }
+            });
+    }
+
+    /** Remembers the board channel's own name and topic so reset can put them back. */
+    private async rememberBoardChannel() {
+        if (this.boardSharesEventChannel || this.ev.boardChannelOriginal) return;
+        const c = await this.boardChannel().catch(() => null);
+        if (c) this.ev.boardChannelOriginal = { name: c.name, topic: c.topic ?? null };
+    }
+
+    private restoreBoardChannel() {
+        const original = this.ev?.boardChannelOriginal;
+        if (!original) return;
+        this.boardChannel().then(c => c.edit({ name: original.name, topic: original.topic ?? "", reason: "Grinch Hunt: reset" })).catch(() => null);
+    }
+
+    public async myStats(userId: string): Promise<string> {
+        const p = await this.players.findOne({ userId });
+        if (!p) return "You haven't thrown a single snowball yet! Head to the event channel and use `/snowball`. ❄️";
+        const rank = await this.players.countDocuments({ points: { $gt: p.points } }) + 1;
+        const blizzard = this.blizzardActive();
+        const cooldown = (blizzard ? TUNING.cooldownMin / 2 : TUNING.cooldownMin) * MIN;
+        const ready = !p.lastThrowAt || Date.now() - new Date(p.lastThrowAt).getTime() >= cooldown;
+        return [
+            `📊 **Your hunt so far**`,
+            `🏆 Rank **#${rank}** · **${p.points.toLocaleString("en-US")}** points`,
+            `❄️ ${p.throws} snowballs · 💥 ${p.crits} criticals · 🛑 ${p.heistsFoiled} heists stopped · 👣 ${p.riddlesSolved} riddles`,
+            ready ? "✅ Your next snowball is **ready**!" : `🧤 Next snowball ${ts(new Date(p.lastThrowAt).getTime() + cooldown)}`,
+            p.cocoa ? "☕ You're holding hot cocoa: your next snowball is a **guaranteed crit**!" : null,
+        ].filter(Boolean).join("\n");
+    }
+
+    /** Posts a public line in the event channel (used when someone throws from the board channel). */
+    public postToEventChannel(content: string) {
+        return this.post(GRINCH.eventChannelId, content);
     }
 
     // ------------------------------------------------------------ snowballs
@@ -571,7 +687,7 @@ export default class GrinchHuntService {
                 blizzard ? "🌨️ (blizzard bonus)" : null,
                 crit && !finalBlow ? `\n> *${line("crit")}*` : null,
                 blizzardStarted ? `\n🌨️ **That's ${this.blizzardThreshold()} elves at once! A BLIZZARD has started!** Double damage and half cooldowns for ${TUNING.blizzardMin} minutes!` : null,
-                finalBlow ? "\n⚔️ **THAT'S THE FINAL BLOW!** 🎄" : null,
+                finalBlow ? "\n⚔️ **THAT'S THE FINAL BLOW!** 🎄" : `· 🦹 Grinch at **${this.pct()}%**`,
             ];
             return { content: parts.filter(Boolean).join(" ") };
         });
@@ -909,6 +1025,7 @@ export default class GrinchHuntService {
             "• **Cheer:** `/cheer @someone` gives them hot cocoa, so their next snowball is a guaranteed critical hit. One mug a day.",
             "• **Votes:** when he drops a prize, the elves vote on how to chase him, and that changes the rules.",
             "• If the server goes quiet, he gets comfy and heals. Keep the pressure on!",
+            `• The live board is in <#${GRINCH.boardChannelId}>. Its buttons work too, including **My stats**.`,
             "Points: your damage, +150 per heist stopped, +25 per vote and per cheer sent. The top 10 elves get a special role!",
         ].join("\n");
     }
@@ -982,7 +1099,9 @@ export default class GrinchHuntService {
             Object.assign(ev, { status: "live", testMode: test, startedAt: now, actStartedAt: now, lastThrowAt: now });
             this.scheduleHeist();
             this.say(line("huntStart"));
+            await this.rememberBoardChannel();
             await this.repostBoard();
+            this.refreshBoardChannelName(Date.now(), true);
             this.save(true);
             return test
                 ? "🧪 Rehearsal started. Only staff can play. `/grinchstaff reset` wipes it when you're done."
@@ -1099,7 +1218,9 @@ export default class GrinchHuntService {
             if (ev && RUNNING.includes(ev.status) && !ev.testMode) return "The real hunt is running. Reset only works on a rehearsal, or before or after the event.";
             if (ev) {
                 this.restoreAll();
-                if (ev.boardMessageId) this.eventChannel().then(c => c.messages.delete(ev.boardMessageId)).catch(() => null);
+                if (ev.boardMessageId) this.boardChannel().then(c => c.messages.delete(ev.boardMessageId)).catch(() => null);
+                this.restoreBoardChannel();
+                this.lastNameApplied = "";
                 if (ev.heist) this.channel(ev.heist.channelId).then(c => c.messages.edit(ev.heist.messageId, { content: "🧪 Rehearsal over.", components: [] })).catch(() => null);
             }
             const waypoints = ev?.waypoints.map(w => ({ hpFraction: w.hpFraction, at: w.at }));
