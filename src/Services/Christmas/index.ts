@@ -11,6 +11,7 @@ import StateService from "../State";
 import ChristmasCard from "../Database/models/christmasCard";
 import { CHRISTMAS_DELIVERY_AT, THH_SERVER_ID, channelIds } from "../../constants";
 import * as logger from "../../logger";
+import { cardsHeldByGrinch } from "../GrinchHunt";
 
 const CHECK_INTERVAL_MS = 60 * 1000;
 // Stay well under Discord's DM rate limits.
@@ -43,6 +44,8 @@ export default class ChristmasService {
         if (Date.now() < CHRISTMAS_DELIVERY_AT) return;
         // Never opened with /begin: only staff test cards exist, don't send them.
         if (!this.state.state.christmasOpen) return;
+        // The Grinch stole these too: they go out once he's defeated.
+        if (await cardsHeldByGrinch(this.database).catch(() => true)) return;
         try {
             await this.deliver();
         } catch (error) {

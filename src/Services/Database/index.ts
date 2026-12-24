@@ -11,6 +11,8 @@ import MuteRoulette from "./models/muteroulette";
 import SpamDetection from "./models/spamDetection";
 import GuessLeaderboard from "./models/guess";
 import ChristmasCard from "./models/christmasCard";
+import GrinchEvent from "./models/grinchEvent";
+import GrinchPlayer from "./models/grinchPlayer";
 dotenv.config();
 
 // Add missing types for collections
@@ -65,6 +67,11 @@ export default class DatabaseService {
                 databases.bilby.collection<SpamDetection>("spamDetection");
             this.collections.christmasCards =
                 databases.bilby.collection<ChristmasCard>("christmasCards");
+            this.collections.grinchEvent =
+                databases.bilby.collection<GrinchEvent>("grinchEvent");
+            this.collections.grinchPlayers =
+                databases.bilby.collection<GrinchPlayer>("grinchPlayers");
+            await this.collections.grinchPlayers.createIndex({ userId: 1 }, { unique: true });
         } catch (error) {
             logger.error("Failed to connect to MongoDB database.", error);
             throw error;
@@ -84,4 +91,6 @@ export interface DatabaseCollections {
     keepyUppy?: mongoDB.Collection<KeepyUppyData>;
     spamDetection?: mongoDB.Collection<SpamDetection>;
     christmasCards?: mongoDB.Collection<ChristmasCard>;
+    grinchEvent?: mongoDB.Collection<GrinchEvent>;
+    grinchPlayers?: mongoDB.Collection<GrinchPlayer>;
 }
