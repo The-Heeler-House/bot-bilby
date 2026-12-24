@@ -73,7 +73,7 @@ const STOLEN_TOPIC = "This topic has been stolen by the Grinch. 🎁";
 const VOTE_OPTIONS: Record<GrinchBeat, { id: string; label: string; emoji: string; effect: string }[]> = {
     "66": [
         { id: "footprints", label: "Follow the footprints", emoji: "👣", effect: "He drops riddles as he runs. Solve them for big hits." },
-        { id: "trap", label: "Set a cookie trap", emoji: "🍪", effect: "Heists need 2 fewer elves and hit twice as hard, but snowballs do 20% less." },
+        { id: "trap", label: "Set a cookie trap", emoji: "🍪", effect: "Heists need 25% fewer elves and hit twice as hard, but snowballs do 20% less." },
     ],
     "33": [
         { id: "wake", label: "Wake the whole house", emoji: "🔔", effect: "Blizzards need 2 fewer throwers, but he heals twice as fast when it's quiet." },
@@ -369,6 +369,8 @@ export default class GrinchHuntService {
         if (this.blizzardActive()) this.ev.blizzard.endsAt = new Date();
     }
 
+    private finalThrow: string | null = null;
+
     private defeat(byUserId?: string) {
         const ev = this.ev;
         ev.status = "defeated";
@@ -378,6 +380,7 @@ export default class GrinchHuntService {
         ev.stun = undefined;
         this.endBlizzard();
         if (ev.heist) this.resolveHeist(false, true);
+        if (this.finalThrow && GRINCH.updatesChannelId !== GRINCH.eventChannelId) this.update(this.finalThrow);
         this.announce(line("defeat") + (byUserId ? `\n🎄 **CHRISTMAS IS SAVED!** <@${byUserId}> landed the **Final Blow**! Thank you, every single elf. 💚` : `\n🎄 **CHRISTMAS IS SAVED!** Thank you, every single elf. 💚`));
         this.restoreAll();
         this.dirty();
@@ -680,7 +683,11 @@ export default class GrinchHuntService {
             ev.idleAnnounced = false;
             ev.stats.throws++;
             if (crit) ev.stats.crits++;
+            const hitText = crit ? `💥 **CRITICAL!** **${escapeMarkdown(name)}** nailed the Grinch for **${base}**!` : `❄️ **${escapeMarkdown(name)}** hit the Grinch for **${base}**!`;
+            // If this throw beats him, defeat() posts it in small updates too, just before his last words.
+            this.finalThrow = wasFinale ? `${hitText}\n⚔️ **THAT'S THE FINAL BLOW!** 🎄` : null;
             this.damage(base, userId);
+            this.finalThrow = null;
             const finalBlow = wasFinale && (ev.status as GrinchStatus) === "defeated";
 
             await this.players.updateOne({ userId }, {
@@ -692,7 +699,7 @@ export default class GrinchHuntService {
             const blizzardStarted = !finalBlow && this.maybeBlizzard();
 
             const parts = [
-                crit ? `💥 **CRITICAL!** **${escapeMarkdown(name)}** nailed the Grinch for **${base}**!` : `❄️ **${escapeMarkdown(name)}** hit the Grinch for **${base}**!`,
+                hitText,
                 cocoa ? "☕ (hot cocoa power)" : null,
                 blizzard ? "🌨️ (blizzard bonus)" : null,
                 crit && !finalBlow ? `\n> *${line("crit")}*` : null,
@@ -937,9 +944,10 @@ export default class GrinchHuntService {
     public postRiddle(question: string, answers: string[]): Promise<number> {
         const ev = this.ev;
         const n = ev.riddles.length + 1;
-        return this.post(GRINCH.eventChannelId, this.riddleMessage(n, question, 0)).then(msg => this.run(async () => {
+        const channelId = GRINCH.updatesChannelId || GRINCH.eventChannelId;
+        return this.post(channelId, this.riddleMessage(n, question, 0)).then(msg => this.run(async () => {
             if (!msg) return 0;
-            ev.riddles.push({ n, act: ev.act, question, answers, channelId: GRINCH.eventChannelId, messageId: msg.id, solvers: [], postedAt: new Date() });
+            ev.riddles.push({ n, act: ev.act, question, answers, channelId, messageId: msg.id, solvers: [], postedAt: new Date() });
             this.save(true);
             return n;
         }));
@@ -1193,7 +1201,10 @@ export default class GrinchHuntService {
             const now = new Date();
             Object.assign(ev, { status: "live", testMode: test, startedAt: now, actStartedAt: now, lastThrowAt: now });
             this.scheduleHeist();
-            this.say(line("huntStart"));
+            // The opening goes in both channels, with the same line.
+            const opening = line("huntStart");
+            this.say(opening);
+            if (GRINCH.updatesChannelId && GRINCH.updatesChannelId !== GRINCH.eventChannelId) this.announce(opening);
             await this.rememberBoardChannel();
             await this.repostBoard();
             this.refreshBoardChannelName(Date.now(), true);
