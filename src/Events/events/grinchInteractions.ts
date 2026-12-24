@@ -24,12 +24,7 @@ export default class GrinchInteractionsEvent extends BotEvent {
         if (interaction.isModalSubmit()) {
             if (kind !== "riddle-answer") return;
             const answer = interaction.fields.getTextInputValue("answer");
-            const r = await grinch.answerRiddle(interaction.user.id, name, member, Number(arg), answer);
-            // The first solvers show under the riddle in small updates. Later ones could be hundreds,
-            // so they go to the event channel instead.
-            if (r.ephemeral || r.early || interaction.channelId === GRINCH.eventChannelId) return void await send(r);
-            await grinch.postToEventChannel(r.content);
-            await send({ content: `👣 You got it! See <#${GRINCH.eventChannelId}>.`, ephemeral: true });
+            await send(await grinch.answerRiddle(interaction.user.id, name, member, Number(arg), answer));
             return;
         }
 
@@ -37,8 +32,8 @@ export default class GrinchInteractionsEvent extends BotEvent {
             case "throw": {
                 const r = await grinch.throwSnowball(interaction.user.id, name, member);
                 // From the read-only board channel: the hit goes public in the event channel.
-                if (r.ephemeral || interaction.channelId === GRINCH.eventChannelId) return void await send(r);
-                await grinch.postToEventChannel(r.content);
+                if (r.ephemeral || !r.hit || interaction.channelId === GRINCH.eventChannelId) return void await send(r);
+                grinch.showBoardThrow(r.content, r.hit);
                 return void await send({ content: `❄️ Splat! Your snowball landed. See <#${GRINCH.eventChannelId}>.`, ephemeral: true });
             }
             case "me":

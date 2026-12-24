@@ -68,6 +68,10 @@ export const TUNING: typeof DEFAULT_TUNING = config.has("grinch.tuning")
 
 const TICK_MS = 15 * 1000;
 const MIN = 60 * 1000;
+/** Board-button hits are grouped into one event channel post at most this often. */
+const BOARD_HIT_GAP_MS = 4000;
+/** Event channel notices wait this long, so they land after the throw that caused them. */
+const EVENT_NOTICE_DELAY_MS = 2000;
 const STOLEN_TOPIC = "This topic has been stolen by the Grinch. 🎁";
 
 const VOTE_OPTIONS: Record<GrinchBeat, { id: string; label: string; emoji: string; effect: string }[]> = {
@@ -101,7 +105,8 @@ const RUNNING: GrinchStatus[] = ["live", "stunned", "cornered", "finale", "pause
 /** Fits both send and edit. */
 type Payload = { content?: string; embeds?: EmbedBuilder[]; components?: ActionRowBuilder<ButtonBuilder>[] };
 
-export type Reply = { content: string; ephemeral?: boolean; embeds?: EmbedBuilder[] };
+export type Hit = { name: string; base: number; crit: boolean; urgent: boolean };
+export type Reply = { content: string; ephemeral?: boolean; embeds?: EmbedBuilder[]; hit?: Hit };
 
 export function isStaffMember(userId: string, member: GuildMember | null | undefined) {
     return devIds.includes(userId) || !!member?.roles?.cache?.has(roleIds.staff);
@@ -208,7 +213,7 @@ export default class GrinchHuntService {
             .catch(error => { logger.error(`Grinch Hunt: couldn't post in ${channelId}.\n`, error); return null; });
     }
 
-    /** Big moments go to the small-updates channel only. The event channel keeps the play-by-play. */
+    /** Big moments go to the small-updates channel. The event channel keeps the play-by-play, plus short notices (noticeInEvent). */
     private update(content: string) {
         return this.post(GRINCH.updatesChannelId || GRINCH.eventChannelId, content);
     }
@@ -219,6 +224,12 @@ export default class GrinchHuntService {
 
     private say(content: string, channelId = GRINCH.eventChannelId) {
         return this.post(channelId, `**Grinch Bilby:** ${content}`);
+    }
+
+    /** A line in the event channel as well as small updates, just after the throw that caused it. */
+    private noticeInEvent(content: string) {
+        if (!GRINCH.updatesChannelId || GRINCH.updatesChannelId === GRINCH.eventChannelId) return;
+        setTimeout(() => { this.flushBoardHits(); this.post(GRINCH.eventChannelId, content); }, EVENT_NOTICE_DELAY_MS);
     }
 
     // ------------------------------------------------------------ state rules
@@ -289,6 +300,7 @@ export default class GrinchHuntService {
         this.endBlizzard();
         this.announce(`${line(beat === "66" ? "stun66" : "stun33")}\n🗳️ He's stunned! Vote below on how we chase him. 👇`);
         this.openVote(beat);
+        this.noticeInEvent(`😵 **He's stunned, and he dropped something!** Snowballs are on hold while we vote on how to chase him. 🗳️ Vote in <#${GRINCH.updatesChannelId}>!`);
         this.save(true);
     }
 
@@ -353,6 +365,9 @@ export default class GrinchHuntService {
         this.update(ev.act === 2
             ? `❄️ **The chase is back on!** He's heading for the hills. Snowballs at the ready in <#${GRINCH.eventChannelId}>, elves!`
             : `❄️ **Up on the rooftops!** He's desperate now. He'll be raiding even more often. Back to <#${GRINCH.eventChannelId}>, don't let him get away!`);
+        const beat: GrinchBeat = ev.act === 2 ? "66" : "33";
+        const chosen = VOTE_OPTIONS[beat].find(o => o.id === (ev.act === 2 ? ev.modifiers.act2 : ev.modifiers.act3));
+        this.noticeInEvent(`❄️ **Snowballs are back on!**${chosen ? ` The elves chose **${chosen.emoji} ${chosen.label}**.` : ""} Get him!`);
         this.dirty();
         this.save(true);
     }
@@ -362,6 +377,7 @@ export default class GrinchHuntService {
         ev.status = "cornered";
         this.endBlizzard();
         this.announce(line("cornered"));
+        this.noticeInEvent("🏠 **He's cornered on the roof!** Snowballs are on hold until **THE LAST STAND**. Stay close, elves!");
         this.save(true);
     }
 
@@ -381,7 +397,9 @@ export default class GrinchHuntService {
         this.endBlizzard();
         if (ev.heist) this.resolveHeist(false, true);
         if (this.finalThrow && GRINCH.updatesChannelId !== GRINCH.eventChannelId) this.update(this.finalThrow);
-        this.announce(line("defeat") + (byUserId ? `\n🎄 **CHRISTMAS IS SAVED!** <@${byUserId}> landed the **Final Blow**! Thank you, every single elf. 💚` : `\n🎄 **CHRISTMAS IS SAVED!** Thank you, every single elf. 💚`));
+        const farewell = line("defeat") + (byUserId ? `\n🎄 **CHRISTMAS IS SAVED!** <@${byUserId}> landed the **Final Blow**! Thank you, every single elf. 💚` : `\n🎄 **CHRISTMAS IS SAVED!** Thank you, every single elf. 💚`);
+        this.announce(farewell);
+        this.noticeInEvent(`**Grinch Bilby:** ${farewell}`);
         this.restoreAll();
         this.dirty();
         this.save(true);
@@ -643,9 +661,40 @@ export default class GrinchHuntService {
         ].filter(Boolean).join("\n");
     }
 
-    /** Posts a public line in the event channel (used when someone throws from the board channel). */
-    public postToEventChannel(content: string) {
-        return this.post(GRINCH.eventChannelId, content);
+    private boardHits: { content: string; hit: Hit }[] = [];
+    private boardHitTimer: NodeJS.Timeout | null = null;
+    private lastBoardHitPost = 0;
+
+    /**
+     * Shows a board-button throw in the event channel. Discord limits how fast a bot can post in one
+     * channel, so throws that land close together share a post. Never waits, so the button answers in time.
+     */
+    public showBoardThrow(content: string, hit: Hit) {
+        if (hit.urgent) { // a blizzard start or the Final Blow gets its own post, right away
+            this.flushBoardHits();
+            this.lastBoardHitPost = performance.now();
+            this.post(GRINCH.eventChannelId, content);
+            return;
+        }
+        this.boardHits.push({ content, hit });
+        if (this.boardHitTimer) return;
+        const wait = this.lastBoardHitPost ? this.lastBoardHitPost + BOARD_HIT_GAP_MS - performance.now() : 0;
+        this.boardHitTimer = setTimeout(() => this.flushBoardHits(), Math.max(0, wait));
+    }
+
+    private flushBoardHits() {
+        if (this.boardHitTimer) clearTimeout(this.boardHitTimer);
+        this.boardHitTimer = null;
+        const hits = this.boardHits;
+        if (!hits.length) return;
+        this.boardHits = [];
+        this.lastBoardHitPost = performance.now();
+        if (hits.length === 1) { this.post(GRINCH.eventChannelId, hits[0].content); return; }
+        const names = hits.map(h => `**${escapeMarkdown(h.hit.name)}**`);
+        const who = names.length <= 5 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `**${names.length} elves**`;
+        const total = hits.reduce((sum, h) => sum + h.hit.base, 0).toLocaleString("en-US");
+        const crits = hits.filter(h => h.hit.crit).length;
+        this.post(GRINCH.eventChannelId, `❄️ ${who} hit the Grinch for **${total}**!${crits ? ` 💥 ${crits} critical ${crits === 1 ? "hit" : "hits"}!` : ""} · 🦹 Grinch at **${this.pct()}%**`);
     }
 
     // ------------------------------------------------------------ snowballs
@@ -657,7 +706,10 @@ export default class GrinchHuntService {
             if (!ev || ev.status === "setup") return { content: "The hunt hasn't started yet. The elves are still building the snowball launchers!", ephemeral: true };
             if (ev.status === "defeated") return { content: "The Grinch is already gone. Christmas is saved! 🎄", ephemeral: true };
             if (ev.status === "paused") return { content: "⏸️ The elves have paused the hunt for a moment.", ephemeral: true };
-            if (ev.status === "stunned") return { content: line("refuseStun"), ephemeral: true };
+            if (ev.status === "stunned") {
+                const next = ev.vote && !ev.vote.closed ? `🗳️ Vote on how we chase him in <#${ev.vote.channelId}>!` : "Snowballs are back on soon.";
+                return { content: `${line("refuseStun")} ${next}`, ephemeral: true };
+            }
             if (ev.status === "cornered") return { content: line("refuseCornered"), ephemeral: true };
 
             const now = Date.now();
@@ -706,7 +758,7 @@ export default class GrinchHuntService {
                 blizzardStarted ? `\n🌨️ **That's ${this.blizzardThreshold()} elves at once! A BLIZZARD has started!** Double damage and half cooldowns for ${TUNING.blizzardMin} minutes!` : null,
                 finalBlow ? "\n⚔️ **THAT'S THE FINAL BLOW!** 🎄" : `· 🦹 Grinch at **${this.pct()}%**`,
             ];
-            return { content: parts.filter(Boolean).join(" ") };
+            return { content: parts.filter(Boolean).join(" "), hit: { name, base, crit, urgent: blizzardStarted || finalBlow } };
         });
     }
 
@@ -975,7 +1027,7 @@ export default class GrinchHuntService {
         return null;
     }
 
-    public answerRiddle(userId: string, name: string, member: GuildMember | null, n: number, answer: string): Promise<Reply & { early?: boolean }> {
+    public answerRiddle(userId: string, name: string, member: GuildMember | null, n: number, answer: string): Promise<Reply> {
         return this.run(async () => {
             const refusal = await this.riddleRefusal(userId, member, n);
             if (refusal) return { content: refusal, ephemeral: true };
@@ -999,9 +1051,10 @@ export default class GrinchHuntService {
             }, { upsert: true });
             this.channel(riddle.channelId).then(c => c.messages.edit(riddle.messageId, this.riddleMessage(n, riddle.question, riddle.solvers.length))).catch(() => null);
             this.save();
-            return { early, content: early
-                ? `👣 **${escapeMarkdown(name)}** followed the footprints on note #${n}! Ambush! **−${dealt}** grump (+${points})`
-                : `👣 **${escapeMarkdown(name)}** followed the footprints on note #${n}! (+${points})` };
+            // Later solves are private: there could be hundreds.
+            return early
+                ? { content: `👣 **${escapeMarkdown(name)}** followed the footprints on note #${n}! Ambush! **−${dealt}** grump (+${points})` }
+                : { content: `👣 You got it! You followed the footprints on note #${n}. (+${points})`, ephemeral: true };
         });
     }
 
@@ -1302,7 +1355,9 @@ export default class GrinchHuntService {
             ev.status = "finale";
             ev.finaleAt = new Date();
             ev.lastThrowAt = new Date();
-            this.announce(`${line("finale")}\n⚔️ **THE LAST STAND!** He's out of places to run. **EVERY ELF, THROW EVERYTHING YOU'VE GOT** in <#${GRINCH.eventChannelId}>! Whoever lands the final hit gets the **Final Blow**!`);
+            const lastStand = `${line("finale")}\n⚔️ **THE LAST STAND!** He's out of places to run. **EVERY ELF, THROW EVERYTHING YOU'VE GOT** in <#${GRINCH.eventChannelId}>! Whoever lands the final hit gets the **Final Blow**!`;
+            this.announce(lastStand);
+            this.noticeInEvent(`**Grinch Bilby:** ${lastStand}`);
             this.dirty(); this.save(true);
             return "⚔️ Finale started.";
         });
