@@ -116,7 +116,7 @@ const meter = (fraction: number, width: number, on = "█", off = "░") => {
 const RUNNING: GrinchStatus[] = ["live", "stunned", "cornered", "finale", "paused"];
 
 /** Fits both send and edit. */
-type Payload = { content?: string; embeds?: EmbedBuilder[]; components?: ActionRowBuilder<ButtonBuilder>[] };
+type Payload = { allowedMentions?: { parse: never[] }; content?: string; embeds?: EmbedBuilder[]; components?: ActionRowBuilder<ButtonBuilder>[] };
 
 export type Hit = { name: string; base: number; crit: boolean; urgent: boolean };
 export type Reply = { content: string; ephemeral?: boolean; embeds?: EmbedBuilder[]; hit?: Hit; /** Refused because of the cooldown. */ cooling?: boolean };
@@ -928,6 +928,8 @@ export default class GrinchHuntService {
             ev["heistIntro"] = intro;
             ev.nextHeistAt = undefined;
             this.save(true);
+            // He grabs it as he arrives; stopping him gets it back early.
+            if (TUNING.cosmeticTheft) this.steal(channel.id);
             return true;
         }));
         return { channelId: channel.id, posted };
@@ -980,14 +982,13 @@ export default class GrinchHuntService {
                     $setOnInsert: { name: id, throws: 0, crits: 0, riddlesSolved: 0, cocoa: false, cheered: [], votes: [], riddleRetryAt: {} },
                 }, { upsert: true }).catch(error => logger.error("Grinch Hunt: heist points failed.\n", error));
             }
-            this.restoreOldest();
+            this.restoreChannel(heist.channelId);
             const who = heist.rescuers.length > 12 ? `${heist.rescuers.length} elves` : heist.rescuers.map(id => `<@${id}>`).join(" ");
             text = `✅ **${heist.big ? "BIG HEIST" : "HEIST"} FOILED!** ${who} stopped him! (+${reward} each${dealt ? `, −${dealt} grump` : ""})\n🦹 **Grinch Bilby:** ${line("heistFoiled", { n: heist.rescuers.length })}`;
         } else {
             ev.stats.heistsFailed++;
             const healed = ev.status === "live" ? this.heal(TUNING.heistHeal * (heist.big ? 2 : 1)) : 0;
             text = `❌ **He got away with it!** Only ${heist.rescuers.length} of ${heist.needed} elves made it. (+${healed} grump)\n🦹 **Grinch Bilby:** ${line("heistFailed", { channel: `<#${heist.channelId}>` })}`;
-            if (TUNING.cosmeticTheft) this.steal(heist.channelId);
         }
         const finish = () => this.channel(heist.channelId).then(c => c.messages.edit(heist.messageId, { content: text, components: [], allowedMentions: NO_PINGS })).catch(() => null);
         finish();
@@ -998,7 +999,7 @@ export default class GrinchHuntService {
         return text;
     }
 
-    /** A failed heist takes the word "topic" out of #off-topic (leaving #off), a festive emoji from the channel name, or else its topic. */
+    /** A heist takes, as it starts, the word "topic" out of #off-topic (leaving #off), a festive emoji from the channel name, or else its topic. */
     private async steal(channelId: string) {
         const ev = this.ev;
         const channel = await this.channel(channelId).catch(() => null);
@@ -1033,6 +1034,7 @@ export default class GrinchHuntService {
     private async restoreChannel(channelId: string) {
         const ev = this.ev;
         const entries = ev.stolen.filter(s => s.channelId === channelId);
+        if (!entries.length) return;
         ev.stolen = ev.stolen.filter(s => s.channelId !== channelId);
         this.save(true);
         const name = entries.find(s => s.kind === "name")?.original;
@@ -1040,11 +1042,6 @@ export default class GrinchHuntService {
         const channel = await this.channel(channelId).catch(() => null);
         await channel?.edit({ ...(name ? { name } : {}), ...(topic ? { topic: topic.original ?? "" } : {}), reason: "Grinch Hunt: recovered from the Grinch" })
             .catch(error => logger.warning("Grinch Hunt: couldn't restore channel.\n", error));
-    }
-
-    private restoreOldest() {
-        const oldest = [...this.ev.stolen].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())[0];
-        if (oldest) this.restoreChannel(oldest.channelId);
     }
 
     /** Nothing stays stolen for long, whether or not anyone stops a heist. Runs while paused too. */
@@ -1101,7 +1098,7 @@ export default class GrinchHuntService {
         const ev = this.ev;
         const n = ev.riddles.length + 1;
         const channelId = GRINCH.updatesChannelId || GRINCH.eventChannelId;
-        return this.post(channelId, this.riddleMessage(n, question, 0)).then(msg => this.run(async () => {
+        return this.post(channelId, this.riddleMessage(n, question, [])).then(msg => this.run(async () => {
             if (!msg) return 0;
             ev.riddles.push({ n, act: ev.act, question, answers, channelId, messageId: msg.id, solvers: [], postedAt: new Date() });
             this.save(true);
@@ -1109,9 +1106,12 @@ export default class GrinchHuntService {
         }));
     }
 
-    private riddleMessage(n: number, question: string, solvers: number): Payload {
+    /** The post itself names the first solvers, so solves don't each need a message of their own. */
+    private riddleMessage(n: number, question: string, solvers: string[]): Payload {
+        const first = solvers.slice(0, TUNING.riddleFirstN).map(id => `<@${id}>`).join(" ");
         return {
-            content: `👣 **Grinch Bilby:** ${line("riddle")}\n📜 **Note #${n}:** *${question}*\n${solvers} elves have followed these footprints so far. The first ${TUNING.riddleFirstN} hit him hard!`,
+            allowedMentions: NO_PINGS,
+            content: `👣 **Grinch Bilby:** ${line("riddle")}\n📜 **Note #${n}:** *${question}*\n${solvers.length} ${solvers.length === 1 ? "elf has" : "elves have"} followed these footprints so far. The first ${TUNING.riddleFirstN} hit him hard!${first ? `\n💥 **First to find him:** ${first}` : ""}`,
             components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
                 new ButtonBuilder().setCustomId(`grinch:riddle:${n}`).setLabel("Answer").setEmoji("👣").setStyle(ButtonStyle.Primary),
             )],
@@ -1153,12 +1153,10 @@ export default class GrinchHuntService {
                 $set: { name, participated: true }, $inc: { points, riddlesSolved: 1 },
                 $setOnInsert: { throws: 0, crits: 0, heistsFoiled: 0, cocoa: false, cheered: [], votes: [], riddleRetryAt: {} },
             }, { upsert: true });
-            this.editLive(riddle.channelId, riddle.messageId, () => this.riddleMessage(n, riddle.question, riddle.solvers.length));
+            this.editLive(riddle.channelId, riddle.messageId, () => this.riddleMessage(n, riddle.question, riddle.solvers));
             this.save();
-            // Later solves are private: there could be hundreds.
-            return early
-                ? { content: `👣 **${escapeMarkdown(name)}** followed the footprints on note #${n}! Ambush! **−${dealt}** grump (+${points})` }
-                : { content: `👣 You got it! You followed the footprints on note #${n}. (+${points})`, ephemeral: true };
+            // Always private: the riddle post names the first solvers.
+            return { content: `👣 You got it! You followed the footprints on note #${n}.${early ? ` Ambush! **−${dealt}** grump` : ""} (+${points})`, ephemeral: true };
         });
     }
 
@@ -1206,7 +1204,7 @@ export default class GrinchHuntService {
             "❄️ **How to save Christmas**",
             `• **Throw snowballs** with \`/snowball\` or the button: ${TUNING.dmgMin} to ${TUNING.dmgMax} damage, and 1 in ${Math.round(1 / TUNING.critChance)} is a critical hit for triple. One throw every ${TUNING.cooldownMin} minutes.`,
             `• **Blizzards:** when ${TUNING.blizzardThrowers} different elves throw within ${TUNING.blizzardWindowMin} minutes, a blizzard gives double damage and half cooldowns for ${TUNING.blizzardMin} minutes. Call your friends in!`,
-            `• **Heists:** the Grinch raids busy channels. When he does, ${TUNING.heistNeeded} different elves must press **Stop him!** within a few minutes, or he heals and steals something. Watch out for **BIG heists**: they last up to ${TUNING.bigHeistWindowMin[1]} minutes and need a crowd, but they're worth double!`,
+            `• **Heists:** the Grinch raids busy channels and steals something as soon as he arrives. ${TUNING.heistNeeded} different elves must press **Stop him!** within a few minutes to get it straight back, or he keeps it for a while and heals. Watch out for **BIG heists**: they last up to ${TUNING.bigHeistWindowMin[1]} minutes and need a crowd, but they're worth double!`,
             "• **Cheer:** `/cheer @someone` gives them hot cocoa, so their next snowball is a guaranteed critical hit. One mug a day.",
             "• **Votes:** when he drops a prize, the elves vote on how to chase him, and that changes the rules.",
             "• If the server goes quiet, he gets comfy and heals. Keep the pressure on!",

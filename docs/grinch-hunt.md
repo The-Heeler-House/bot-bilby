@@ -53,7 +53,7 @@ Bilby finds every channel by its ID, so renaming them is fine. The names here an
 | Event channel | `1585704455989362889` | Members chat and play here: the play-by-play (hits, cheer, blizzards, quiet taunts, his opening line). `/snowball` and `/cheer` only work here. |
 | Board channel | `1585718190540071033` | Read-only for members. It holds only the live board (3.3). Its **name and topic** show his health too, e.g. `❄️┃grinch-61┃▰▰▰▰▰▰▱▱▱▱`. |
 | Server announcements | `961056736398172200` | Staff's big posts: the takeover (`bilby, announce`) and the day 12 announcement. Bilby posts nothing here automatically. |
-| Small updates | `1582034503017304274` | The big moments: the 66% and 33% prize drops, the two votes and their results, "the chase is back on" and "up on the rooftops", the riddles with their first 10 solves, and cornered. His opening line, the last stand, the Final Blow throw and the defeat post here **and** in the event channel. When throwing stops or reopens, the event channel also gets a one-line notice (3.12). |
+| Small updates | `1582034503017304274` | The big moments: the 66% and 33% prize drops, the two votes and their results, "the chase is back on" and "up on the rooftops", the riddles, which name their first 10 solvers, and cornered. His opening line, the last stand, the Final Blow throw and the defeat post here **and** in the event channel. When throwing stops or reopens, the event channel also gets a one-line notice (3.12). |
 | Raid channels | `962936076404686859` (off-topic), `1585704455989362889` (event), `961057412465438822`, `1012812013795295233`, `1448942142306258975` | Where heists can appear, and where he steals emoji or topics. |
 
 ### 1.4 Milestone times
@@ -104,11 +104,10 @@ Every number here is a default in `src/Services/GrinchHunt/index.ts` (section 7.
 The channel should feel lively, so these post publicly:
 - snowball hits, including ones thrown from the board button
 - cheer
-- the first 10 solves of each riddle, in small updates under the riddle
 - `/grinch leaderboard`
 
 These are private, so they never flood the chat:
-- your own vote confirmation, riddle solves after the first 10, and refusals: on cooldown, stunned, cornered, paused, already voted, already pressed, a wrong riddle answer, or the wrong channel
+- your own vote confirmation, riddle solves, and refusals: on cooldown, stunned, cornered, paused, already voted, already pressed, a wrong riddle answer, or the wrong channel
 - the board's My stats, Leaderboard and How to play buttons
 - `/grinch help`
 
@@ -222,19 +221,20 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 - **Foiled** the moment the last elf presses:
   - He takes 3% of 500,000 × pacing, doubled under the cookie trap. This only happens while he's live: in the finale only snowballs hurt him, so nobody misses out on the Final Blow.
   - Every rescuer gets **+150** (+300 for a big heist) and a heist credit.
-  - The oldest theft is put back.
+  - What he stole from that channel is put back straight away.
   - The post becomes "✅ **HEIST FOILED!** @… stopped him! (+150 each, −N grump)" with a foiled line. With more than 12 rescuers it shows a count instead of names.
 - **Failed** when time runs out:
   - He heals 2% (section 3.10), only while live.
-  - He steals something.
+  - He keeps what he stole until its 30 minutes are up.
   - The post becomes "❌ **He got away with it!** Only x of y elves made it. (+N grump)" with a gloat line.
 - **A planned heist** (`grinch.plannedHeist` in the config) starts once at its set time, in its set channel: a BIG heist in #off-topic at 9:40pm EST on Dec 24. If he's stunned or busy then, it starts as soon as he's free, within the hour.
-- **What he steals** (`cosmeticTheft`):
+- **What he steals** (`cosmeticTheft`), the moment the heist starts:
   - In **#off-topic** he literally steals the "topic": the channel becomes **#off**, and he gloats there ("Nice channel topic. Mine now."). The channel's description isn't touched.
   - Anywhere else, if the channel name has a festive emoji (🎄 🎁 ⛄ ❄️ 🦌 🔔), he removes the first one and tidies any leftover `-`, `_` or `|`.
   - If it doesn't, he steals the **topic** instead. It becomes "This topic has been stolen by the Grinch. 🎁" and he gloats in that channel. Each channel's topic can only be stolen once at a time.
-  - Every foiled heist puts back the **oldest** theft, restoring that whole channel (name and topic). The defeat and `reset` put back everything.
-  - **Nothing stays stolen longer than 30 minutes** (`stolenMaxMin`). After that the channel's name and topic go back on their own, whether or not a heist was stopped, and even while the hunt is paused.
+  - Foiling the heist puts that channel's name and topic back early. The defeat and `reset` put back everything.
+  - Discord allows about 2 name or topic changes per channel every 10 minutes. The theft and the return use both, so a second heist in the same channel within 10 minutes changes it late.
+  - **Nothing stays stolen longer than 30 minutes** (`stolenMaxMin`), counted from the start of the heist. After that the channel's name and topic go back on their own, whether or not a heist was stopped, and even while the hunt is paused.
   - This needs Manage Channels. Without it, heists still work and the theft is just skipped, with a note in the bot logs.
 - If he's defeated during a heist, it's cancelled ("🎄 The Grinch has fled. Heist cancelled!").
 
@@ -274,13 +274,14 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
   > 👣 **Grinch Bilby:** Oops, dropped a note in the snow. Definitely not a clue. Don't read it.
   > 📜 **Note #n:** *riddle*
   > k elves have followed these footprints so far. The first 10 hit him hard!
+  > 💥 **First to find him:** @… @… (once someone has)
   >
   > [👣 Answer]
 
   The button opens a one-line answer box.
 - **Checking:** answers are lowercased, accents and punctuation are removed, a leading a/an/the is dropped, and a trailing "s" is trimmed. "The Snowflakes!" matches `snowflake`.
 - **Wrong:** private "Not quite…", and that person waits 30 seconds before trying that riddle again.
-- **Right:** among the first **10** solvers, each deals 0.5% of 500,000 × pacing and scores **+200**. Later solvers get **+50** and do no damage. The first 10 solves are announced publicly in small updates, without the answer: "👣 **name** followed the footprints on note #n! Ambush! −N grump (+200)". Later ones are private ("👣 You got it! …"), because there could be hundreds.
+- **Right:** among the first **10** solvers, each deals 0.5% of 500,000 × pacing and scores **+200**. Later solvers get **+50** and do no damage. Every solve is confirmed privately ("👣 You got it! …"). The riddle post is edited to name the first 10, without pinging them, so solves don't fill the channel.
 - A riddle belongs to the act it was posted in. It closes when that act ends, and can't be answered while he's stunned or cornered.
 
 ### 3.9 Cheer
@@ -311,7 +312,7 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
 - **Cornered:**
   - The line is posted in small updates, and any blizzard ends.
   - Throws are refused ("He's cornered on the roof! The elves are getting ready…").
-  - No new heists. One already running finishes, and its theft still happens if it fails.
+  - No new heists. One already running finishes as normal.
 - **`/grinchstaff finale`** (only while cornered):
   - Posts his finale line and "⚔️ **THE LAST STAND!** … EVERY ELF, THROW EVERYTHING YOU'VE GOT in #event!" to small updates and the event channel.
   - The floor falls steadily from 1% to 0 over the first 8 minutes, so a rush can't end it before people arrive. After that the next hits can finish him.
@@ -533,7 +534,7 @@ A fake-client run of the whole fight passes **103 checks**:
 - **Getting started:** nobody plays before the start; the board posts in the board channel; the board channel's name and topic update and are restored on reset; throws are public and show his health; cooldowns; My stats.
 - **Throws and blizzards:** points equal the raw roll; a blizzard at 8 throwers.
 - **Cheer:** one mug a day, none to yourself, and a guaranteed crit.
-- **Heists:** foiled by 5; a failed heist steals the topic of a channel without emoji, or the emoji from one with; a foiled heist restores the oldest theft.
+- **Heists:** foiled by 5; the theft happens as the heist starts ("topic" from #off-topic, the emoji from a name, or the topic); foiling it puts it back, failing leaves it stolen for up to 30 minutes.
 - **Pacing:** stays within its clamps.
 - **Beats and votes:** the 66% stun; throws refused while stunned; double votes refused; `continue` waits for the vote; the footprints act.
 - **Riddles:** an automatic riddle; wrong answers and the retry wait; a normalised right answer; healing capped at 66%.
