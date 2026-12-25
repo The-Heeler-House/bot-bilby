@@ -228,10 +228,13 @@ footer: One throw every 10 min · /cheer someone for a guaranteed crit · update
   - He heals 2% (section 3.10), only while live.
   - He steals something.
   - The post becomes "❌ **He got away with it!** Only x of y elves made it. (+N grump)" with a gloat line.
+- **A planned heist** (`grinch.plannedHeist` in the config) starts once at its set time, in its set channel: a BIG heist in #off-topic at 9:40pm EST on Dec 24. If he's stunned or busy then, it starts as soon as he's free, within the hour.
 - **What he steals** (`cosmeticTheft`):
-  - If the channel name has a festive emoji (🎄 🎁 ⛄ ❄️ 🦌 🔔), he removes the first one and tidies any leftover `-`, `_` or `|`.
+  - In **#off-topic** he literally steals the "topic": the channel becomes **#off**, and he gloats there ("Nice channel topic. Mine now."). The channel's description isn't touched.
+  - Anywhere else, if the channel name has a festive emoji (🎄 🎁 ⛄ ❄️ 🦌 🔔), he removes the first one and tidies any leftover `-`, `_` or `|`.
   - If it doesn't, he steals the **topic** instead. It becomes "This topic has been stolen by the Grinch. 🎁" and he gloats in that channel. Each channel's topic can only be stolen once at a time.
   - Every foiled heist puts back the **oldest** theft, restoring that whole channel (name and topic). The defeat and `reset` put back everything.
+  - **Nothing stays stolen longer than 30 minutes** (`stolenMaxMin`). After that the channel's name and topic go back on their own, whether or not a heist was stopped, and even while the hunt is paused.
   - This needs Manage Channels. Without it, heists still work and the theft is just skipped, with a note in the bot logs.
 - If he's defeated during a heist, it's cancelled ("🎄 The Grinch has fled. Heist cancelled!").
 

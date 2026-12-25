@@ -71,6 +71,8 @@ export default interface GrinchEvent {
     modifiers: { act2?: "footprints" | "trap"; act3?: "wake" | "sneak" };
     heist?: GrinchHeist;
     nextHeistAt?: Date;
+    /** The `at` of the planned heist (config) that already ran. */
+    plannedHeistDone?: string;
     stolen: GrinchStolen[];
     riddles: GrinchRiddle[];
     nextRiddleAt?: Date;

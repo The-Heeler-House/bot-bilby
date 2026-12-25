@@ -47,6 +47,8 @@ export const GRINCH = {
     heistChannelIds: config.get<string[]>("grinch.heistChannelIds"),
     takeoverAt: new Date(config.get<string>("grinch.takeoverAt")),
     /** Planned milestone times (66%, 33%, cornered). Staff can move them with /grinchstaff waypoints. */
+    /** One heist picked by staff in advance: it starts at this time (or within the hour, once he's free). */
+    plannedHeist: (config.has("grinch.plannedHeist") ? config.get("grinch.plannedHeist") : undefined) as { at: string; channelId: string; big?: boolean } | undefined,
     waypoints: (config.has("grinch.waypoints") ? config.get<string[]>("grinch.waypoints") : []).map(t => t ? new Date(t) : undefined),
 };
 
@@ -57,7 +59,7 @@ const DEFAULT_TUNING = {
     heistWindowMin: [2, 3], heistActiveMin: 10,
     // About 1 in 3 heists is a BIG heist: 5 to 10 minutes, 3× the elves, 3× the hit, double points and heal.
     bigHeistChance: 0.33, bigHeistWindowMin: [5, 10], bigHeistMult: 3,
-    heistHit: 0.03, heistHeal: 0.02, cosmeticTheft: true,
+    heistHit: 0.03, heistHeal: 0.02, cosmeticTheft: true, stolenMaxMin: 30,
     festiveEmoji: ["🎄", "🎁", "⛄", "❄️", "❄", "🦌", "🔔"],
     boardRepostAfterMsgs: 15, boardRepostMinGapMin: 3, boardEditGapSec: 20,
     idleMin: 20, regen: 0.005, regenEveryMin: 10,
@@ -477,6 +479,7 @@ export default class GrinchHuntService {
         const ev = this.ev;
         if (!ev) return;
         const now = Date.now();
+        this.restoreExpired(now);
         // Nothing runs while paused or just after the defeat, but the board still has to show it.
         if (ev.status === "paused" || (ev.status === "defeated" && now - new Date(ev.defeatedAt).getTime() < 60 * MIN)) return await this.refreshBoard(now);
         if (!RUNNING.includes(ev.status)) return;
@@ -503,7 +506,10 @@ export default class GrinchHuntService {
         }
 
         if (ev.heist && now >= new Date(ev.heist.endsAt).getTime()) this.resolveHeist(ev.heist.rescuers.length >= ev.heist.needed);
-        else if (!ev.heist && !this.heistPosting && ev.status === "live" && ev.nextHeistAt && now >= new Date(ev.nextHeistAt).getTime()) await this.startHeist();
+        else if (!ev.heist && !this.heistPosting && ev.status === "live" && this.plannedHeistDue(now)) {
+            ev.plannedHeistDone = GRINCH.plannedHeist.at;
+            await this.startHeist(GRINCH.plannedHeist.channelId, GRINCH.plannedHeist.big);
+        } else if (!ev.heist && !this.heistPosting && ev.status === "live" && ev.nextHeistAt && now >= new Date(ev.nextHeistAt).getTime()) await this.startHeist();
 
         if (ev.status === "live" && ev.act === 2 && ev.modifiers.act2 === "footprints"
             && ev.autoRiddlesPosted < TUNING.autoRiddles && ev.nextRiddleAt && now >= new Date(ev.nextRiddleAt).getTime()) {
@@ -873,6 +879,13 @@ export default class GrinchHuntService {
         this.ev.nextHeistAt = new Date(Date.now() + rand(lo, hi) * MIN);
     }
 
+    private plannedHeistDue(now: number) {
+        const planned = GRINCH.plannedHeist;
+        if (!planned || this.ev.plannedHeistDone === planned.at) return false;
+        const late = now - new Date(planned.at).getTime();
+        return late >= 0 && late < 60 * MIN;
+    }
+
     private heistPosting = false;
 
     /** Starts a heist in a busy allowed channel (or the given one). `posted` settles once Discord answers: never await it inside the queue. */
@@ -985,18 +998,27 @@ export default class GrinchHuntService {
         return text;
     }
 
-    /** A failed heist takes a festive emoji from the channel name, or else its topic. */
+    /** A failed heist takes the word "topic" out of #off-topic (leaving #off), a festive emoji from the channel name, or else its topic. */
     private async steal(channelId: string) {
         const ev = this.ev;
         const channel = await this.channel(channelId).catch(() => null);
         if (!channel) return;
         const emoji = TUNING.festiveEmoji.find(e => channel.name.includes(e));
+        const realName = ev.stolen.find(s => s.channelId === channelId && s.kind === "name")?.original ?? channel.name;
         try {
-            if (emoji) {
+            if (/topic/i.test(realName)) {
+                // He already has it: there's nothing else to take here.
+                if (!/topic/i.test(channel.name)) return;
+                const name = channel.name.replace(/topic/i, "").replace(/^[-_|・\s]+|[-_|・\s]+$/g, "").replace(/--+/g, "-") || "stolen-by-the-grinch";
+                ev.stolen.push({ channelId, kind: "name", original: channel.name, at: new Date() });
+                await channel.setName(name, "Grinch Hunt: stolen by the Grinch");
+                this.say(line("topicStolen"), channelId);
+            } else if (emoji) {
                 const name = channel.name.replace(emoji, "").replace(/^[-_|・\s]+|[-_|・\s]+$/g, "").replace(/--+/g, "-") || "stolen-by-the-grinch";
                 ev.stolen.push({ channelId, kind: "name", original: channel.name, at: new Date() });
                 await channel.setName(name, "Grinch Hunt: stolen by the Grinch");
-            } else if (!ev.stolen.some(s => s.channelId === channelId && s.kind === "topic")) {
+            // Still showing the stolen topic means it's being put back right now: the real one isn't known yet.
+            } else if (channel.topic !== STOLEN_TOPIC && !ev.stolen.some(s => s.channelId === channelId && s.kind === "topic")) {
                 ev.stolen.push({ channelId, kind: "topic", original: channel.topic ?? null, at: new Date() });
                 await channel.setTopic(STOLEN_TOPIC, "Grinch Hunt: stolen by the Grinch");
                 this.say(line("topicStolen"), channelId);
@@ -1023,6 +1045,13 @@ export default class GrinchHuntService {
     private restoreOldest() {
         const oldest = [...this.ev.stolen].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())[0];
         if (oldest) this.restoreChannel(oldest.channelId);
+    }
+
+    /** Nothing stays stolen for long, whether or not anyone stops a heist. Runs while paused too. */
+    private restoreExpired(now: number) {
+        const expired = this.ev.stolen.filter(s => now - new Date(s.at).getTime() >= TUNING.stolenMaxMin * MIN);
+        for (const id of new Set(expired.map(s => s.channelId))) this.restoreChannel(id);
+        if (expired.length) this.dirty();
     }
 
     private restoreAll() {
