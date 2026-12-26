@@ -115,7 +115,14 @@ function parseTextArgs(data: TextCommandArgument[], rawArgs: string) {
                 break;
             case TextCommandArgType.channel_mention:
                 let channel = argContent.trim().toLowerCase().normalize();
-                channel = channel.replace(/^\<#(\d+)\>$/g, "$1");
+                const channelMentionRegex = /^<#(\d+)>$/;
+                const channelLinkRegex =
+                    /^https:\/\/discord(app)?\.com\/channels\/\d+\/(\d+)$/;
+                if (channel.match(channelMentionRegex)) {
+                    channel = channel.replace(channelMentionRegex, "$1");
+                } else if (channel.match(channelLinkRegex)) {
+                    channel = channel.replace(channelLinkRegex, "$2");
+                }
                 if (isNaN(Number(channel))) {
                     throw new Error(
                         invalidTypeMsg(
@@ -128,7 +135,14 @@ function parseTextArgs(data: TextCommandArgument[], rawArgs: string) {
                 break;
             case TextCommandArgType.user_mention:
                 let user = argContent.trim().toLowerCase().normalize();
-                user = user.replace(/^\<@(\d+)\>$/g, "$1");
+                const userMentionRegex = /^<@!?(\d+)>$/;
+                const userLinkRegex =
+                    /^https:\/\/discord(app)?\.com\/users\/(\d+)$/;
+                if (user.match(userLinkRegex)) {
+                    user = user.replace(userLinkRegex, "$2");
+                } else if (user.match(userMentionRegex)) {
+                    user = user.replace(userMentionRegex, "$1");
+                }
                 if (isNaN(Number(user))) {
                     throw new Error(
                         invalidTypeMsg(
