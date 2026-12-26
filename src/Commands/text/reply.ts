@@ -60,7 +60,6 @@ export default class ReplyCommand extends TextCommand {
                 );
                 return;
             }
-            return;
             let fetchedMessage = await channel.messages.fetch(messageId);
             const files = message.attachments.map((v) => v);
             const stickers = message.stickers.map((v) => v);

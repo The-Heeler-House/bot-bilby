@@ -55,7 +55,6 @@ export default class SayCommand extends TextCommand {
                 );
                 return;
             }
-            return;
             const files = message.attachments.map((v) => v);
             const stickers = message.stickers.map((v) => v);
             const content = args["message"]?.trim() ?? "";
