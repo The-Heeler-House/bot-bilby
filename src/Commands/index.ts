@@ -338,13 +338,17 @@ export default class CommandPreprocessor {
      * @param message The message received from Discord.
      */
     async onTextCommandPreprocess(message: Message, services: Services) {
-        if (!isTHHorDevServer(message.guildId)) return;
+        if (!isTHHorDevServer(message.guildId ?? "")) return;
 
-        let content = stripCommandPrefix(message.content, message.client.user.id);
-        if (content === null) return;
-        let commandName = [...this.textCommands.keys()].find((key) =>
-            content.startsWith(key),
+        let content = stripCommandPrefix(
+            message.content,
+            message.client.user.id,
         );
+        if (content === null) return;
+        let commandName = [...this.textCommands.keys()].find((key) => {
+            let regex = new RegExp(`^${key}(\\s+|$)`, "i");
+            return regex.test(content);
+        });
 
         if (commandName === undefined) return; // The above find function didn't find a command.
         let command = this.textCommands.get(commandName);
