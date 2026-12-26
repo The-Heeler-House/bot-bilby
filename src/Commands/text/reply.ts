@@ -1,4 +1,4 @@
-import { Message, TextChannel } from "discord.js";
+import { Message, PermissionFlagsBits, TextChannel } from "discord.js";
 import { Services } from "../../Services";
 import TextCommand, { TextCommandBuilder } from "../TextCommand";
 import { roleIds } from "../../constants";
@@ -47,12 +47,20 @@ export default class ReplyCommand extends TextCommand {
                 return;
             }
             const member = await guild.members.fetch(message.author.id);
-            if (!member.permissionsIn(channel).has("SendMessages")) {
+            if (!(
+                channel
+                    .permissionsFor(member)
+                    ?.has([
+                        PermissionFlagsBits.SendMessages,
+                        PermissionFlagsBits.ViewChannel,
+                    ]) ?? false
+            )) {
                 await message.reply(
                     "Error! You do not have permission to reply to messages in that channel!",
                 );
                 return;
             }
+            return;
             let fetchedMessage = await channel.messages.fetch(messageId);
             const files = message.attachments.map((v) => v);
             const stickers = message.stickers.map((v) => v);

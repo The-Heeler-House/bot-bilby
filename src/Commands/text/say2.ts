@@ -1,4 +1,9 @@
-import { AttachmentBuilder, Message, TextChannel } from "discord.js";
+import {
+    AttachmentBuilder,
+    Message,
+    PermissionFlagsBits,
+    TextChannel,
+} from "discord.js";
 import { Services } from "../../Services";
 import TextCommand, { TextCommandBuilder } from "../TextCommand";
 import { roleIds, channelIds } from "../../constants";
@@ -37,13 +42,20 @@ export default class SayCommand extends TextCommand {
             }
 
             const member = await guild.members.fetch(message.author.id);
-            if (!member.permissionsIn(channel).has("SendMessages")) {
+            if (!(
+                channel
+                    .permissionsFor(member)
+                    ?.has([
+                        PermissionFlagsBits.SendMessages,
+                        PermissionFlagsBits.ViewChannel,
+                    ]) ?? false
+            )) {
                 await message.reply(
                     "Error! You do not have permission to send messages in that channel!",
                 );
                 return;
             }
-
+            return;
             const files = message.attachments.map((v) => v);
             const stickers = message.stickers.map((v) => v);
             const content = args["message"]?.trim() ?? "";
