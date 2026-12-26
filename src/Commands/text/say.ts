@@ -20,6 +20,12 @@ export default class SayCommand extends TextCommand {
         args: { [key: string]: string },
         services: Services,
     ) {
+        if (!message.guild) {
+            await message.reply(
+                "Error! This command can only be used in a server!",
+            );
+            return;
+        }
         let channel = (await message.guild.channels.fetch(
             channelIds.offTopic,
         )) as TextChannel;
@@ -30,6 +36,20 @@ export default class SayCommand extends TextCommand {
             await message.reply("Error! Cannot send an empty message!");
             return;
         }
+
+        const channelMentionRegex = /<#(\d+)>/;
+        const channelLinkRegex =
+            /https:\/\/discord(app)?\.com\/channels\/\d+\/(\d+)/;
+        let maybeChannelMention = content.split(/\s+/)[0].trim();
+        if (
+            maybeChannelMention.match(channelMentionRegex) ||
+            maybeChannelMention.match(channelLinkRegex)
+        ) {
+            await message.reply(
+                "Did you try to send a message into another channel? If so, please use the `say2` command instead of `say`.",
+            );
+        }
+
         await channel.send({
             content,
             files,
